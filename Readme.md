@@ -3,6 +3,7 @@
 A voice-enabled RAG assistant with a particle-sphere visual identity.
 
 **Repo:** https://github.com/Jiten28/Cindrix
+
 **Live demo:** https://cindrix-ai.onrender.com/
 
 ---
