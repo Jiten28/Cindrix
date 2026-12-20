@@ -47,10 +47,21 @@ assert len(s) > 0"
 # conversation_store.py / attachment_store.py / etc. (os.makedirs(...,
 # exist_ok=True) everywhere) — nothing needs to be pre-created here.
 
+# Bake the two default Piper voices (English "Alan", Hindi "Rohan") into the
+# image so the first spoken reply doesn't wait on a download. Other voices
+# download on first use. Kept outside data/ so the mounted disk can't shadow it.
+ENV PIPER_VOICE_DIR=/app/piper_voices
+RUN python -c "\
+from app.ai import tts; \
+[tts._ensure_downloaded(v) for v in (tts.DEFAULT_PIPER_EN, tts.DEFAULT_PIPER_HI)]; \
+print('piper default voices ready')"
+
 ENV PORT=5000
 EXPOSE 5000
 
 # Shell form (not exec-array form) so ${PORT} actually gets expanded —
 # Render/Railway set PORT themselves; ${PORT:-5000} falls back to 5000 for
 # plain `docker run` with nothing set.
-CMD gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --threads 4 --timeout 300 run:app
+# One worker, more threads: each Piper voice holds ~120 MB in memory, and the
+# free 512 MB instance can't afford a second copy per extra worker.
+CMD gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 8 --timeout 300 run:app

@@ -17,6 +17,7 @@ from werkzeug.utils import secure_filename
 
 from app.agents.router import detect_tool, get_kb_store, stream_route_query
 from app.ai.embeddings import embed_texts
+from app.ai import tts
 from app.ai.stt import transcribe_audio
 from app.analytics import events
 from app.auth.current_user import current_user, current_user_id
@@ -51,16 +52,11 @@ def models():
 
 @bp.route("/config", methods=["GET"])
 def config():
-    """What's actually live in this process: the STT provider (so app.js picks
-    the Web Speech path or the Sarvam POST path) and whether the knowledge-base
-    index loaded. Both are deployment facts that differ between a local run and
-    a container, and both fail silently — an unset SARVAM_API_KEY quietly
-    downgrades voice input, and an index that can't load quietly turns every
-    grounded answer conversational. Never exposes an API key, only names and
-    counts."""
+    """What's live in this process. Never exposes an API key."""
     kb_store = get_kb_store()
     return jsonify({
         "sttProvider": settings.STT_PROVIDER,
+        "sarvamServerKey": bool(settings.SARVAM_API_KEY and settings.SARVAM_USE_SERVER_KEY),
         "knowledgeBase": {
             "loaded": kb_store is not None,
             "chunks": len(kb_store) if kb_store is not None else 0,
@@ -68,12 +64,47 @@ def config():
     })
 
 
+def _user_sarvam_key() -> str:
+    return (request.headers.get("X-Sarvam-Key") or "").strip()
+
+
+@bp.route("/voices", methods=["GET"])
+def voices():
+    return jsonify({
+        "piper": [{k: v[k] for k in ("id", "label", "lang")} for v in tts.PIPER_VOICES],
+        "piperDefaults": {"en": tts.DEFAULT_PIPER_EN, "hi": tts.DEFAULT_PIPER_HI},
+        "sarvam": tts.SARVAM_SPEAKERS,
+    })
+
+
+@bp.route("/tts", methods=["POST"])
+def text_to_speech():
+    data = request.get_json(silent=True) or {}
+    text = (data.get("text") or "").strip()
+    provider = (data.get("provider") or "piper").strip().lower()
+    if not text:
+        return jsonify({"ok": False, "error": "No text provided."}), 400
+    try:
+        audio = tts.synthesize(
+            text, provider,
+            voice_en=data.get("voiceEn"), voice_hi=data.get("voiceHi"),
+            speaker=data.get("speaker"), user_key=_user_sarvam_key(),
+        )
+    except tts.TTSError as e:
+        return jsonify({"ok": False, "error": str(e)}), 502
+    resp = Response(audio, mimetype="audio/wav")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.route("/stt", methods=["POST"])
 def stt():
-    """Sarvam STT path — reached only when STT_PROVIDER=sarvam. The Web Speech
-    path never hits the backend."""
-    if settings.STT_PROVIDER != "sarvam":
-        return jsonify({"ok": False, "error": "Server-side STT is not enabled (STT_PROVIDER != sarvam)."}), 400
+    """Sarvam STT. Used when the user has added their own key, or when the
+    server shares its key (SARVAM_USE_SERVER_KEY). Otherwise the browser's
+    speech recognition handles voice input and never calls this."""
+    user_key = _user_sarvam_key()
+    if not user_key and settings.STT_PROVIDER != "sarvam":
+        return jsonify({"ok": False, "error": "Add your Sarvam API key in Settings to use Sarvam voice input."}), 400
     if "audio" not in request.files:
         return jsonify({"ok": False, "error": "No audio file provided."}), 400
     audio_file = request.files["audio"]
@@ -81,7 +112,8 @@ def stt():
     if not audio_bytes:
         return jsonify({"ok": False, "error": "Empty audio recording."}), 400
     result = transcribe_audio(
-        audio_bytes, audio_file.mimetype or "audio/webm", audio_file.filename or "audio.webm")
+        audio_bytes, audio_file.mimetype or "audio/webm", audio_file.filename or "audio.webm",
+        api_key=user_key, language_code=(request.form.get("language") or None))
     status = 200 if result["ok"] else 502
     return jsonify(result), status
 

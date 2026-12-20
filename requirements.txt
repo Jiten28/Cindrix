@@ -28,3 +28,7 @@ huggingface_hub>=0.23   # downloads the target language's MSMARCO-XI parquet
 pyarrow>=15             # reads that parquet shard into plain Python dicts
                         # (.to_pylist()) — handles the nested struct `datasets`
                         # couldn't. Also soft-imported, see app/rag/dataset.py
+
+# Free server-side text-to-speech (Hindi + English). Voice models download on
+# first use into PIPER_VOICE_DIR (see app/ai/tts.py).
+piper-tts>=1.3

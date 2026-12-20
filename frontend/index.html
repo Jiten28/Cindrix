@@ -2,39 +2,73 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
-<title>Cindrix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="description" content="Cindrix is a voice assistant that answers from verified sources, in English and Hindi." />
+<meta name="theme-color" content="#0E0D0B" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta property="og:title" content="Cindrix" />
+<meta property="og:description" content="Ask by voice. Get grounded answers." />
+<title>Cindrix — voice assistant</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <script>
-  // Applied synchronously, before CSS/paint, so the page never flashes the
-  // wrong theme on load. Kept as a tiny inline script rather than folding
-  // into app.js (which loads at the end of body, after first paint) —
-  // see app.js's initTheme() for the toggle logic and localStorage key
-  // this reads/writes ("cindrix-theme").
   (function () {
     try {
       var saved = localStorage.getItem("cindrix-theme");
-      if (saved === "light" || saved === "dark") {
-        document.documentElement.setAttribute("data-theme", saved);
-      }
-      // No saved preference: fall through to the dark default already
-      // baked into :root — no attribute needed.
-    } catch (e) {
-      // localStorage unavailable (privacy mode, etc.) — dark default stands.
-    }
+      if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+    } catch (e) {}
   })();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
 <link rel="stylesheet" href="css/style.css" />
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css" />
+<link rel="stylesheet" id="hljsTheme" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/i18next/23.11.5/i18next.min.js"></script>
 </head>
 <body>
+
+<!-- Icon set (Lucide, ISC licence) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a1 1 0 0 1 3 3l-9 9a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+  </defs>
+</svg>
 
 <div class="app">
 
   <canvas id="starfield" aria-hidden="true"></canvas>
 
-  <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
       <span class="brand-mark" aria-hidden="true"></span>
@@ -42,7 +76,8 @@
     </div>
 
     <button class="new-chat-btn" id="newChatBtn">
-      <span aria-hidden="true">+</span> <span data-i18n="sidebar.newChat">New Chat</span>
+      <svg class="ico" aria-hidden="true"><use href="#i-new"/></svg>
+      <span data-i18n="sidebar.newChat">New chat</span>
     </button>
 
     <div class="sidebar-section">
@@ -52,136 +87,137 @@
       </ul>
     </div>
 
-    <div class="sidebar-section">
-      <h2 class="sidebar-label" data-i18n="sidebar.explore">Explore</h2>
-      <ul class="explore-list">
-        <li data-action="upload" data-i18n="sidebar.documents">Documents</li>
-        <li data-action="upload" data-i18n="sidebar.images">Images</li>
-        <li data-action="voice" data-i18n="sidebar.voice">Voice</li>
-        <li data-action="coding" data-i18n="sidebar.coding">Coding</li>
-      </ul>
-    </div>
-
     <div class="sidebar-footer">
-      <button class="sidebar-footer-btn" id="analyticsBtn" data-i18n="sidebar.analytics">Analytics</button>
-      <button class="sidebar-footer-btn" id="adminBtn" data-i18n="sidebar.admin" hidden>Admin</button>
-      <button class="sidebar-footer-btn" id="settingsBtn" data-i18n="sidebar.settings">Settings</button>
-      <button class="sidebar-footer-btn" id="profileBtn" data-i18n="sidebar.profile">Profile</button>
+      <button class="sidebar-footer-btn" id="analyticsBtn"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="sidebar.analytics">Analytics</span></button>
+      <button class="sidebar-footer-btn" id="adminBtn" hidden><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="sidebar.admin">Admin</span></button>
+      <button class="sidebar-footer-btn" id="settingsBtn"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="sidebar.settings">Settings</span></button>
+      <button class="sidebar-footer-btn" id="profileBtn"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg><span data-i18n="sidebar.profile">Profile</span></button>
     </div>
   </aside>
 
   <button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Close sidebar" hidden></button>
 
-  <!-- Main -->
   <main class="main">
 
-    <header class="topbar">
-      <button class="icon-btn" id="sidebarToggle" aria-label="Toggle sidebar" data-i18n-aria-label="sidebar.toggleSidebar">☰</button>
-      <div class="topbar-title">Cindrix</div>
+    <header class="topbar glass">
+      <button class="icon-btn" id="sidebarToggle" aria-label="Toggle sidebar" data-i18n-aria-label="sidebar.toggleSidebar"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <div class="topbar-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <select id="modelSelect" class="model-select" aria-label="AI model" title="AI model" data-i18n-title="topbar.modelSelectTitle"></select>
+        <span id="modelName" class="sr-only">Groq</span>
+      </div>
       <div class="topbar-controls">
-        <select id="langSelect" class="voice-select lang-select" data-i18n-title="topbar.languageLabel" title="Language"></select>
-        <select id="modelSelect" class="voice-select" title="AI model" data-i18n-title="topbar.modelSelectTitle"></select>
-        <select id="voiceSelect" class="voice-select" title="Voice used for spoken replies during voice chat" data-i18n-title="topbar.voiceSelectTitle"></select>
-        <button class="icon-btn" id="themeToggleBtn" aria-label="Switch to light theme" title="Switch to light theme" data-i18n-aria-label="topbar.switchToLight" data-i18n-title="topbar.switchToLight">🌙</button>
+        <button class="icon-btn" id="voiceModeBtn" aria-label="Open voice mode" title="Voice mode" data-i18n-title="topbar.voiceMode" data-i18n-aria-label="topbar.voiceMode"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg></button>
+        <button class="icon-btn" id="themeToggleBtn" aria-label="Switch to light theme" title="Switch to light theme"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
         <div class="export-wrap">
-          <button class="icon-btn" id="exportBtn" aria-label="Export conversation" title="Export conversation" data-i18n-aria-label="topbar.exportConversation" data-i18n-title="topbar.exportConversation">⬇</button>
-          <div class="export-menu" id="exportMenu" hidden>
-            <button type="button" class="attach-menu-item" data-format="md"><span aria-hidden="true">📝</span> <span data-i18n="topbar.exportMarkdown">Export as Markdown</span></button>
-            <button type="button" class="attach-menu-item" data-format="json"><span aria-hidden="true">🗂️</span> <span data-i18n="topbar.exportJson">Export as JSON</span></button>
+          <button class="icon-btn" id="exportBtn" aria-label="Export conversation" title="Export conversation" data-i18n-aria-label="topbar.exportConversation" data-i18n-title="topbar.exportConversation"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg></button>
+          <div class="menu export-menu" id="exportMenu" hidden>
+            <button type="button" class="menu-item" data-format="md"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="topbar.exportMarkdown">Export as Markdown</span></button>
+            <button type="button" class="menu-item" data-format="json"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg><span data-i18n="topbar.exportJson">Export as JSON</span></button>
           </div>
         </div>
       </div>
-      <div class="topbar-status">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="modelName">Gemini</span>
-      </div>
     </header>
 
-
-    <!-- Landing (empty state) — unchanged, exactly as before -->
     <section class="landing" id="landing">
       <div class="sphere-stage sphere-stage-landing">
+        <div class="hud-ring" aria-hidden="true"></div>
         <canvas id="sphere" aria-hidden="true"></canvas>
-        <p class="sphere-state" id="sphereState"></p>
       </div>
+      <p class="sphere-state" id="sphereState" aria-live="polite"></p>
 
-      <h1 class="landing-title" data-i18n="landing.title">Intelligent. Creative. Limitless.</h1>
-      <p class="landing-subtitle" data-i18n="landing.subtitle">What would you like to discover today?</p>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span data-i18n="landing.eyebrow">Online · English and Hindi</span></p>
+      <h1 class="landing-title" id="landingTitle" data-i18n="landing.title">Ask by voice. Get grounded answers.</h1>
+      <p class="landing-subtitle" data-i18n="landing.subtitle">Talk or type. Cindrix answers from its knowledge base, live data and your documents.</p>
 
       <div class="suggestions">
-        <button class="chip" data-prompt="Code Generation" data-i18n="chips.codeGeneration">Code Generation</button>
-        <button class="chip" data-prompt="Deep Research" data-i18n="chips.deepResearch">Deep Research</button>
-        <button class="chip" data-prompt="Resume Review" data-i18n="chips.resumeReview">Resume Review</button>
-        <button class="chip" data-prompt="Travel Planning" data-i18n="chips.travelPlanning">Travel Planning</button>
-        <button class="chip" data-prompt="Data Analysis" data-i18n="chips.dataAnalysis">Data Analysis</button>
+        <button class="chip" data-action="voice"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="chips.voiceMode">Start voice mode</span></button>
+        <button class="chip" data-prompt="What's the weather in Delhi right now?"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather in Delhi</span></button>
+        <button class="chip" data-prompt="What's the price of Bitcoin today?"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg><span data-i18n="chips.crypto">Bitcoin price</span></button>
+        <button class="chip" data-action="upload"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="chips.summarize">Summarize a document</span></button>
+        <button class="chip" data-prompt="Ask the knowledge base: "><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="chips.knowledge">Ask the knowledge base</span></button>
       </div>
     </section>
 
-    <!-- Chat (active conversation) — page scrolls naturally, no inner scrollbar -->
     <section class="chat" id="chat" hidden>
       <div class="messages" id="messages" role="log" aria-live="polite"></div>
     </section>
 
-    <!-- Sticky composer -->
     <div class="composer-dock">
       <div class="attachment-chip" id="attachmentChip" hidden>
+        <svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>
         <span id="attachmentChipLabel"></span>
-        <button type="button" id="attachmentChipRemove" aria-label="Remove attachment" data-i18n-aria-label="composer.removeAttachment">✕</button>
+        <button type="button" id="attachmentChipRemove" aria-label="Remove attachment" data-i18n-aria-label="composer.removeAttachment"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
 
-      <div class="attach-menu" id="attachMenu" hidden>
-        <button type="button" class="attach-menu-item" data-prompt="Code Generation"><span aria-hidden="true">💻</span> <span data-i18n="chips.codeGeneration">Code Generation</span></button>
-        <button type="button" class="attach-menu-item" data-prompt="Deep Research"><span aria-hidden="true">🔎</span> <span data-i18n="chips.deepResearch">Deep Research</span></button>
-        <button type="button" class="attach-menu-item" data-prompt="Resume Review"><span aria-hidden="true">📄</span> <span data-i18n="chips.resumeReview">Resume Review</span></button>
-        <button type="button" class="attach-menu-item" data-prompt="Travel Planning"><span aria-hidden="true">✈️</span> <span data-i18n="chips.travelPlanning">Travel Planning</span></button>
-        <button type="button" class="attach-menu-item" data-prompt="Data Analysis"><span aria-hidden="true">📊</span> <span data-i18n="chips.dataAnalysis">Data Analysis</span></button>
-        <div class="attach-menu-divider"></div>
-        <button type="button" class="attach-menu-item" id="attachMenuUpload"><span aria-hidden="true">📎</span> <span data-i18n="chips.uploadDocOrImage">Upload document or image</span></button>
+      <div class="menu attach-menu" id="attachMenu" hidden>
+        <button type="button" class="menu-item" id="attachMenuUpload"><svg class="ico" aria-hidden="true"><use href="#i-clip"/></svg><span data-i18n="chips.uploadDocOrImage">Upload document or image</span></button>
+        <div class="menu-divider"></div>
+        <button type="button" class="menu-item" data-prompt="What's the weather in Delhi right now?"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather in Delhi</span></button>
+        <button type="button" class="menu-item" data-prompt="What's the price of Bitcoin today?"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg><span data-i18n="chips.crypto">Bitcoin price</span></button>
+        <button type="button" class="menu-item" data-prompt="Ask the knowledge base: "><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="chips.knowledge">Ask the knowledge base</span></button>
+        <button type="button" class="menu-item" data-prompt="Write code for "><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg><span data-i18n="chips.code">Write code</span></button>
       </div>
 
-      <form class="composer" id="composerForm">
-        <button type="button" class="icon-btn composer-attach" id="attachBtn" aria-label="Attach or use a quick action" title="Attach a document/image or use a quick action" data-i18n-aria-label="composer.attach" data-i18n-title="composer.attach">+</button>
+      <form class="composer glass" id="composerForm">
+        <button type="button" class="icon-btn composer-attach" id="attachBtn" aria-label="Attach a file or pick a shortcut" title="Attach a file or pick a shortcut" data-i18n-aria-label="composer.attach" data-i18n-title="composer.attach"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
         <input type="file" id="fileInput" accept=".pdf,.txt,.docx,.png,.jpg,.jpeg,.webp" hidden />
-        <input
-          type="text"
-          id="composerInput"
-          class="composer-input"
-          placeholder="Ask Cindrix anything..."
-          data-i18n-placeholder="composer.placeholder"
-          autocomplete="off"
-        />
-        <button type="button" class="icon-btn composer-mic" id="micBtn" aria-label="Start voice chat" title="Start voice chat" data-i18n-aria-label="composer.startVoiceChat" data-i18n-title="composer.startVoiceChat">🎤</button>
-        <button type="submit" class="composer-send" aria-label="Send message" data-i18n-aria-label="composer.sendMessage">↑</button>
+        <input type="text" id="composerInput" class="composer-input" placeholder="Ask Cindrix anything" data-i18n-placeholder="composer.placeholder" autocomplete="off" enterkeyhint="send" />
+        <button type="button" class="icon-btn composer-mic" id="micBtn" aria-label="Start voice mode" title="Start voice mode" data-i18n-aria-label="composer.startVoiceChat" data-i18n-title="composer.startVoiceChat"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg></button>
+        <button type="submit" class="composer-send" aria-label="Send message" data-i18n-aria-label="composer.sendMessage"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg></button>
       </form>
     </div>
 
   </main>
 
-  <!-- AI orb — lives outside .main once chat starts, fixed at right-center -->
   <div class="orb-dock" id="orbDock">
     <canvas id="sphereChat" aria-hidden="true"></canvas>
-    <p class="sphere-state" id="sphereStateChat"></p>
+    <p class="sphere-state" id="sphereStateChat" aria-live="polite"></p>
   </div>
 
-  <!-- Analytics dashboard modal -->
-  <div class="modal-overlay" id="analyticsOverlay" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2>Analytics</h2>
-        <button type="button" class="icon-btn" id="analyticsClose" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-body" id="analyticsBody">
-        <p class="ts-muted">Loading…</p>
-      </div>
+  <!-- Voice mode -->
+  <div class="voice-mode" id="voiceMode" role="dialog" aria-modal="true" aria-label="Voice mode" hidden>
+    <div class="vm-transcript" id="vmTranscript" aria-live="polite"></div>
+    <div class="vm-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <div class="vm-top">
+      <div class="vm-brand"><span class="brand-mark" aria-hidden="true"></span><span>CINDRIX</span><span class="vm-sep">/</span><span id="vmEngine">VOICE</span></div>
+      <button type="button" class="icon-btn vm-close" id="vmClose" aria-label="End voice mode" title="End voice mode (Esc)"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+
+    <button type="button" class="vm-stage" id="vmStage" aria-label="Tap to talk or interrupt">
+      <svg class="vm-hud" viewBox="0 0 400 400" aria-hidden="true">
+        <circle class="hud-ticks" cx="200" cy="200" r="192"/>
+        <circle class="hud-arc hud-arc-a" cx="200" cy="200" r="176"/>
+        <circle class="hud-arc hud-arc-b" cx="200" cy="200" r="164"/>
+        <circle class="hud-arc hud-arc-c" cx="200" cy="200" r="150"/>
+      </svg>
+      <canvas id="sphereVoice"></canvas>
+    </button>
+
+    <div class="vm-bottom">
+      <p class="vm-state" id="vmState">Tap the orb to start</p>
+      <p class="vm-hint" id="vmHint">Tap the orb to interrupt · Esc to close</p>
     </div>
   </div>
 
-  <!-- Auth modal (login / signup) -->
+  <!-- Analytics -->
+  <div class="modal-overlay" id="analyticsOverlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="analyticsTitle">
+      <div class="modal-header">
+        <h2 id="analyticsTitle">Analytics</h2>
+        <button type="button" class="icon-btn" id="analyticsClose" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body" id="analyticsBody"><p class="ts-muted">Loading…</p></div>
+    </div>
+  </div>
+
+  <!-- Sign in -->
   <div class="modal-overlay" id="authOverlay" hidden>
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
       <div class="modal-header">
         <h2 id="authTitle">Sign in</h2>
-        <button type="button" class="icon-btn" id="authClose" aria-label="Close">✕</button>
+        <button type="button" class="icon-btn" id="authClose" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="auth-tabs">
@@ -191,12 +227,12 @@
 
         <form id="loginForm" class="form">
           <label class="form-label">Username or email
-            <input type="text" id="loginIdentifier" class="form-input" autocomplete="username" required />
+            <input type="text" id="loginIdentifier" class="form-input" autocomplete="username" autocapitalize="off" required />
           </label>
           <label class="form-label">Password
             <div class="password-field">
               <input type="password" id="loginPassword" class="form-input" autocomplete="current-password" required />
-              <button type="button" class="password-toggle" data-target="loginPassword" aria-label="Show password">👁</button>
+              <button type="button" class="password-toggle" data-target="loginPassword" aria-label="Show password"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button>
             </div>
           </label>
           <p class="form-error" id="loginError"></p>
@@ -205,7 +241,7 @@
 
         <form id="signupForm" class="form" hidden>
           <label class="form-label">Username
-            <input type="text" id="signupUsername" class="form-input" autocomplete="username" required />
+            <input type="text" id="signupUsername" class="form-input" autocomplete="username" autocapitalize="off" required />
           </label>
           <label class="form-label">Email
             <input type="email" id="signupEmail" class="form-input" autocomplete="email" required />
@@ -213,7 +249,7 @@
           <label class="form-label">Password
             <div class="password-field">
               <input type="password" id="signupPassword" class="form-input" autocomplete="new-password" required minlength="8" />
-              <button type="button" class="password-toggle" data-target="signupPassword" aria-label="Show password">👁</button>
+              <button type="button" class="password-toggle" data-target="signupPassword" aria-label="Show password"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button>
             </div>
           </label>
           <ul class="password-requirements" id="signupPasswordReqs">
@@ -227,43 +263,111 @@
           <button type="submit" class="form-submit">Create account</button>
         </form>
 
-        <p class="ts-muted" style="margin-top:4px;">Not logging in still works — you'll just be using a shared guest space instead of your own.</p>
+        <p class="ts-muted">You can keep using Cindrix without an account. Your chats will be saved in a shared guest space.</p>
       </div>
     </div>
   </div>
 
-  <!-- Profile modal -->
+  <!-- Profile -->
   <div class="modal-overlay" id="profileOverlay" hidden>
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
       <div class="modal-header">
-        <h2>Profile</h2>
-        <button type="button" class="icon-btn" id="profileClose" aria-label="Close">✕</button>
+        <h2 id="profileTitle">Profile</h2>
+        <button type="button" class="icon-btn" id="profileClose" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <div class="modal-body" id="profileBody"></div>
     </div>
   </div>
 
-  <!-- Settings modal -->
+  <!-- Settings -->
   <div class="modal-overlay" id="settingsOverlay" hidden>
-    <div class="modal-card">
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <div class="modal-header">
-        <h2>Settings</h2>
-        <button type="button" class="icon-btn" id="settingsClose" aria-label="Close">✕</button>
+        <h2 id="settingsTitle">Settings</h2>
+        <button type="button" class="icon-btn" id="settingsClose" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div class="modal-body" id="settingsBody"></div>
+      <div class="modal-body">
+
+        <section class="settings-section">
+          <h3 class="settings-heading">Voice</h3>
+
+          <label class="form-label">Voice engine
+            <select id="ttsProviderSelect" class="form-input">
+              <option value="piper">Piper (free, natural)</option>
+              <option value="sarvam">Sarvam (your API key)</option>
+              <option value="browser">Browser voice</option>
+            </select>
+          </label>
+
+          <div class="form-row" data-engine="piper">
+            <label class="form-label">English voice
+              <select id="piperEnSelect" class="form-input"></select>
+            </label>
+            <label class="form-label">Hindi voice
+              <select id="piperHiSelect" class="form-input"></select>
+            </label>
+          </div>
+
+          <label class="form-label" data-engine="sarvam">Sarvam speaker
+            <select id="sarvamSpeakerSelect" class="form-input"></select>
+          </label>
+
+          <label class="form-label" data-engine="browser">Browser voice
+            <select id="voiceSelect" class="form-input"></select>
+          </label>
+
+          <div class="form-row">
+            <label class="form-label">I'll speak in
+              <select id="listenLangSelect" class="form-input">
+                <option value="en-IN">English (India)</option>
+                <option value="hi-IN">Hindi</option>
+                <option value="en-US">English (US)</option>
+                <option value="en-GB">English (UK)</option>
+              </select>
+            </label>
+            <div class="form-label">Preview
+              <button type="button" class="form-submit secondary" id="voicePreviewBtn"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>Play a sample</button>
+            </div>
+          </div>
+
+          <div class="key-box">
+            <label class="form-label" for="sarvamKeyInput">Sarvam API key</label>
+            <div class="key-row">
+              <div class="password-field">
+                <input type="password" id="sarvamKeyInput" class="form-input" placeholder="Paste your key" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                <button type="button" class="password-toggle" data-target="sarvamKeyInput" aria-label="Show key"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button>
+              </div>
+              <button type="button" class="form-submit" id="sarvamKeySave">Save</button>
+              <button type="button" class="form-submit secondary" id="sarvamKeyRemove" hidden>Remove</button>
+            </div>
+            <p class="ts-muted" id="sarvamKeyStatus">Optional. With a key you get Sarvam voices and Sarvam speech recognition, which works in every browser. The key stays in this browser and is only sent with your own voice requests.</p>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="settings-heading">General</h3>
+          <label class="form-label">Language
+            <select id="langSelect" class="form-input" data-i18n-title="topbar.languageLabel" title="Language"></select>
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="settings-heading">Account</h3>
+          <div id="settingsBody"></div>
+        </section>
+
+      </div>
     </div>
   </div>
 
-  <!-- Admin modal -->
+  <!-- Admin -->
   <div class="modal-overlay" id="adminOverlay" hidden>
-    <div class="modal-card">
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
       <div class="modal-header">
-        <h2>Admin</h2>
-        <button type="button" class="icon-btn" id="adminClose" aria-label="Close">✕</button>
+        <h2 id="adminTitle">Admin</h2>
+        <button type="button" class="icon-btn" id="adminClose" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div class="modal-body" id="adminBody">
-        <p class="ts-muted">Loading…</p>
-      </div>
+      <div class="modal-body" id="adminBody"><p class="ts-muted">Loading…</p></div>
     </div>
   </div>
 

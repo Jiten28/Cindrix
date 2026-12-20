@@ -25,9 +25,20 @@ GEMINI_EMBEDDING_MODEL: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedd
 # with no account. Defaults to Sarvam whenever a key is present, so a configured
 # deployment is never silently downgraded to the browser path.
 SARVAM_API_KEY: str = os.getenv("SARVAM_API_KEY", "").strip()
+# Off by default: Sarvam is "bring your own key". Each user can paste their key
+# in Settings; it's sent with their voice requests only. Turn this on to let
+# everyone fall back to the server's own SARVAM_API_KEY.
+SARVAM_USE_SERVER_KEY: bool = os.getenv("SARVAM_USE_SERVER_KEY", "false").strip().lower() in ("1", "true", "yes")
 STT_PROVIDER: str = os.getenv(
-    "STT_PROVIDER", "sarvam" if SARVAM_API_KEY else "webspeech"
+    "STT_PROVIDER", "sarvam" if (SARVAM_API_KEY and SARVAM_USE_SERVER_KEY) else "webspeech"
 ).strip().lower()
+SARVAM_TTS_MODEL: str = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3").strip()
+
+# --- Piper TTS (free, runs on the server) -----------------------------------
+# Voice models download on first use. data/ is the persistent disk on Render,
+# so each voice is fetched once.
+PIPER_VOICE_DIR: str = os.getenv("PIPER_VOICE_DIR", "data/piper_voices").strip()
+PIPER_MAX_LOADED_VOICES: int = int(os.getenv("PIPER_MAX_LOADED_VOICES", "1"))
 SARVAM_STT_MODEL: str = os.getenv("SARVAM_STT_MODEL", "saaras:v3").strip()
 # "unknown" = auto-detect across the Indic languages the corpus covers.
 SARVAM_STT_LANGUAGE: str = os.getenv("SARVAM_STT_LANGUAGE", "unknown").strip()

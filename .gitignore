@@ -56,3 +56,7 @@ Thumbs.db
 
 # Claude Code local configuration
 .claude/
+# Piper voice models (downloaded on first use)
+data/piper_voices/
+piper_voices/
+*.onnx

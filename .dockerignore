@@ -19,3 +19,5 @@ data/conversations/*
 !data/embeddings/.gitkeep
 !data/conversations/.gitkeep
 node_modules/
+data/piper_voices/
+piper_voices/
