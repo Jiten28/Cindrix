@@ -32,6 +32,10 @@ SARVAM_USE_SERVER_KEY: bool = os.getenv("SARVAM_USE_SERVER_KEY", "false").strip(
 STT_PROVIDER: str = os.getenv(
     "STT_PROVIDER", "sarvam" if (SARVAM_API_KEY and SARVAM_USE_SERVER_KEY) else "webspeech"
 ).strip().lower()
+# Without a shared key, server-side Sarvam STT can't work, so fall back to the
+# browser's recognition even if STT_PROVIDER=sarvam is still set somewhere.
+if STT_PROVIDER == "sarvam" and not (SARVAM_API_KEY and SARVAM_USE_SERVER_KEY):
+    STT_PROVIDER = "webspeech"
 SARVAM_TTS_MODEL: str = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3").strip()
 
 # --- Piper TTS (free, runs on the server) -----------------------------------

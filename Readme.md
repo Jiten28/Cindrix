@@ -17,16 +17,18 @@ Web Speech API.
 
 ## How it works
 
-- **Voice output:** [Piper](https://github.com/OHF-Voice/piper1-gpl) runs on the
-  server for free, natural English and Hindi voices (`app/ai/tts.py`). The default
-  voices are baked into the Docker image; others download on first use.
+- **Voice output:** "Automatic" uses the device's own voice (PC, iPhone, Android)
+  when it sounds natural, and [Piper](https://github.com/OHF-Voice/piper1-gpl) on
+  the server otherwise — free English and Hindi voices (`app/ai/tts.py`). Any voice
+  that fails or is too slow falls back to the device voice, so replies are never silent.
 - **Bring your own Sarvam key:** users can paste their own Sarvam API key in
   Settings to unlock Sarvam voices (`bulbul:v3`) and Sarvam speech-to-text
   (`saaras:v3`). The key stays in their browser and is sent only with their own
   voice requests. Without a key, voice input uses the browser's built-in speech
   recognition. Set `SARVAM_USE_SERVER_KEY=true` to share the server's key instead.
-- **Voice mode:** a full-screen view with the particle orb in the centre and the
-  live transcript fading in the background. Tap the orb to interrupt.
+- **Voice mode:** a full-screen view with the particle orb in the centre, pulsing
+  with the loudness of the voice, and captions underneath (on by default, can be
+  turned off). Tap the orb to interrupt.
 - **Chunking:** four strategies rather than a single naive split —
   fixed-size with overlap, semantic sentence-packing, metadata-aware passage
   units, and a hybrid router that indexes short passages whole and sub-splits

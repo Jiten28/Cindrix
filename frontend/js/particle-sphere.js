@@ -31,7 +31,8 @@
  * Both are skipped entirely under prefers-reduced-motion, same as the rest
  * of this file's motion.
  */
-window.createCindrixSphere = function (canvasId, labelId) {
+window.createCindrixSphere = function (canvasId, labelId, opts) {
+  opts = opts || {};
   const canvas = document.getElementById(canvasId);
   if (!canvas) return { setState() {}, getState() { return "idle"; }, setPaused() {}, resize() {} };
   const ctx = canvas.getContext("2d");
@@ -71,6 +72,10 @@ window.createCindrixSphere = function (canvasId, labelId) {
       bz: Math.sin(theta) * r,
       seed: (i * 12.9898) % (Math.PI * 2),
       seed2: (i * 78.233) % (Math.PI * 2),
+      // Scattered start position for the load-in assembly (in units of R).
+      sa: Math.random() * Math.PI * 2,
+      sr: 1.3 + Math.random() * 1.3,
+      sd: Math.random() * 0.45,
     });
   }
 
@@ -80,6 +85,12 @@ window.createCindrixSphere = function (canvasId, labelId) {
   let w = 0, h = 0, dpr = 1;
   let paused = false;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Voice loudness (0-1), set from outside while speaking/listening.
+  let level = 0, targetLevel = 0, levelActive = false;
+  // Load-in: particles fly in from scattered points and gather into the sphere.
+  let introT = opts.assemble && !reduceMotion ? 0 : 1;
+  const INTRO_SECONDS = 1.9;
 
   // ---------- mouse-interactivity (additive layer) ----------
   const MAX_TILT = 0.18;       // radians, ~10° — subtle, per Design.md motion principles
@@ -137,6 +148,9 @@ window.createCindrixSphere = function (canvasId, labelId) {
     if (paused || w === 0 || h === 0) return;
     t += dt;
     rotY += rotSpeed() * dt;
+    if (introT < 1) introT = Math.min(1, introT + dt / INTRO_SECONDS);
+    targetLevel = Math.max(0, targetLevel - dt * 1.6);
+    level += (targetLevel - level) * Math.min(1, dt * 14);
 
     // Ease the mouse-parallax tilt toward its target rather than snapping —
     // additive layer, doesn't touch rotY/the state-driven spin above it.
@@ -147,7 +161,7 @@ window.createCindrixSphere = function (canvasId, labelId) {
     }
 
     const breathing = state === "idle" ? 1 + Math.sin(t * 1.2) * 0.04 : 1;
-    const R = baseRadius() * breathing;
+    const R = baseRadius() * breathing * (1 + level * 0.09);
     const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
     const cx = w / 2, cy = h / 2;
     const hasTilt = tiltX !== 0 || tiltY !== 0;
@@ -192,7 +206,8 @@ window.createCindrixSphere = function (canvasId, labelId) {
 
       if (state === "speaking") {
         const angle = Math.atan2(rz, rx);
-        sy += Math.sin(t * 7 + angle * 3) * (R * 0.16);
+        const amp = levelActive ? 0.05 + level * 0.26 : 0.16;
+        sy += Math.sin(t * 7 + angle * 3) * (R * amp);
       }
 
       const focal = w * 0.6;
@@ -213,7 +228,18 @@ window.createCindrixSphere = function (canvasId, labelId) {
         }
       }
 
-      drawList.push({ px, py, scale, z: sz });
+      let fade = 1;
+      if (introT < 1) {
+        const k = Math.max(0, Math.min(1, (introT - p.sd) / (1 - p.sd)));
+        const e = 1 - Math.pow(1 - k, 3);
+        const ox = cx + Math.cos(p.sa) * p.sr * R;
+        const oy = cy + Math.sin(p.sa) * p.sr * R;
+        px = ox + (px - ox) * e;
+        py = oy + (py - oy) * e;
+        fade = 0.15 + 0.85 * e;
+      }
+
+      drawList.push({ px, py, scale, z: sz, fade });
     }
 
     drawList.sort((a, b) => a.z - b.z);
@@ -224,7 +250,7 @@ window.createCindrixSphere = function (canvasId, labelId) {
       const rC = MUTED[0] + (ACCENT[0] - MUTED[0]) * depthT;
       const gC = MUTED[1] + (ACCENT[1] - MUTED[1]) * depthT;
       const bC = MUTED[2] + (ACCENT[2] - MUTED[2]) * depthT;
-      const alpha = 0.35 + depthT * 0.65;
+      const alpha = (0.35 + depthT * 0.65) * d.fade;
       const size = Math.max(0.5, d.scale * (w * 0.012));
       ctx.beginPath();
       ctx.fillStyle = `rgba(${rC | 0},${gC | 0},${bC | 0},${alpha})`;
@@ -266,6 +292,15 @@ window.createCindrixSphere = function (canvasId, labelId) {
     },
     setPaused(next) {
       paused = next;
+    },
+    // 0-1 loudness. Call often (every frame) or as pulses; it decays on its own.
+    setLevel(v) {
+      levelActive = true;
+      targetLevel = Math.max(targetLevel, Math.max(0, Math.min(1, v)));
+    },
+    clearLevel() {
+      levelActive = false;
+      targetLevel = 0;
     },
     resize,
   };

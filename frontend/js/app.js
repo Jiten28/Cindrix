@@ -119,7 +119,7 @@
   // Phase 2) and the docked chat orb (fixed, right-center). See
   // particle-sphere.js's factory refactor comment for why these are separate
   // instances rather than one canvas moved between layouts.
-  const landingSphere = window.createCindrixSphere("sphere", "sphereState");
+  const landingSphere = window.createCindrixSphere("sphere", "sphereState", { assemble: true });
   const chatSphere = window.createCindrixSphere("sphereChat", "sphereStateChat");
   // Chat orb isn't shown until a conversation starts — no sense ticking its
   // 220-particle transform every frame before then. See activateChatView()/
@@ -660,7 +660,39 @@
     } else {
       bubble.innerHTML = renderMarkdown(rawText);
       highlightCodeBlocks(bubble);
+      if (pending && !reduceMotion) fadeInNewWords(bubble);
     }
+    if (pending && !rawText) bubble._shownChars = 0;
+  }
+
+  // While a reply streams in, wrap only the newly arrived words so they fade in.
+  function fadeInNewWords(root) {
+    const shown = root._shownChars || 0;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let count = 0;
+    let n = 0;
+    nodes.forEach((node) => {
+      const text = node.nodeValue;
+      const start = count;
+      count += text.length;
+      if (count <= shown || !node.parentNode || node.parentElement.closest("pre")) return;
+      const cut = Math.max(0, shown - start);
+      const frag = document.createDocumentFragment();
+      if (cut) frag.appendChild(document.createTextNode(text.slice(0, cut)));
+      text.slice(cut).split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+        const span = document.createElement("span");
+        span.className = "fw";
+        span.style.animationDelay = `${Math.min(n++, 12) * 28}ms`;
+        span.textContent = part;
+        frag.appendChild(span);
+      });
+      node.parentNode.replaceChild(frag, node);
+    });
+    root._shownChars = count;
   }
 
   // ---------- send flow ----------
@@ -915,9 +947,11 @@
     try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (err) { return {}; }
   }
   const voicePrefs = Object.assign(
-    { provider: "piper", piperEn: "", piperHi: "", sarvamSpeaker: "shubh", browserVoice: "", listenLang: "en-IN" },
+    { provider: "auto", piperEn: "", piperHi: "", sarvamSpeaker: "shubh", browserVoice: "", listenLang: "en-IN", captions: true },
     readStoredJSON(VOICE_PREFS_KEY)
   );
+  if (voicePrefs.provider === "browser") voicePrefs.provider = "device";
+  if (!["auto", "device", "piper", "sarvam"].includes(voicePrefs.provider)) voicePrefs.provider = "auto";
   function saveVoicePrefs() {
     try { localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(voicePrefs)); } catch (err) { /* private mode */ }
   }
@@ -971,8 +1005,7 @@
       voicePrefs.piperHi = piperHiSelect.value;
       voicePrefs.sarvamSpeaker = sarvamSpeakerSelect.value;
     } catch (err) {
-      // Server voices unavailable: fall back to the browser's own voices.
-      if (voicePrefs.provider === "piper") voicePrefs.provider = "browser";
+      // Server voices unavailable; the device voice still works.
     }
     syncVoiceSettingsUI();
   }
@@ -981,7 +1014,7 @@
     ttsProviderSelect.value = voicePrefs.provider;
     listenLangSelect.value = voicePrefs.listenLang;
     document.querySelectorAll("[data-engine]").forEach((el) => {
-      el.hidden = el.dataset.engine !== voicePrefs.provider;
+      el.hidden = !el.dataset.engine.split(" ").includes(voicePrefs.provider);
     });
     const key = getSarvamKey();
     sarvamKeyRemove.hidden = !key;
@@ -989,7 +1022,7 @@
     sarvamKeyInput.placeholder = key ? `Saved key ending in ${key.slice(-4)}` : "Paste your key";
     sarvamKeyStatus.className = "ts-muted";
     if (voicePrefs.provider === "sarvam" && !key) {
-      sarvamKeyStatus.textContent = "Sarvam voices need a key. Paste yours above, or switch to Piper.";
+      sarvamKeyStatus.textContent = "Sarvam needs a key. Until you add one, Cindrix uses the automatic voice.";
       sarvamKeyStatus.className = "ts-muted err";
     } else if (key) {
       sarvamKeyStatus.textContent = "Key saved in this browser. Voice input now uses Sarvam speech recognition.";
@@ -1003,6 +1036,7 @@
     voicePrefs.provider = ttsProviderSelect.value;
     saveVoicePrefs();
     syncVoiceSettingsUI();
+    warmUpPiper();
   });
   piperEnSelect.addEventListener("change", () => { voicePrefs.piperEn = piperEnSelect.value; saveVoicePrefs(); });
   piperHiSelect.addEventListener("change", () => { voicePrefs.piperHi = piperHiSelect.value; saveVoicePrefs(); });
@@ -1022,55 +1056,96 @@
   });
   sarvamKeyRemove.addEventListener("click", () => {
     setSarvamKey("");
-    if (voicePrefs.provider === "sarvam") { voicePrefs.provider = "piper"; saveVoicePrefs(); }
+    if (voicePrefs.provider === "sarvam") { voicePrefs.provider = "auto"; saveVoicePrefs(); }
     syncVoiceSettingsUI();
   });
 
   voicePreviewBtn.addEventListener("click", () => {
     unlockAudio();
     const hindi = voicePrefs.listenLang === "hi-IN";
+    voicePreviewBtn.disabled = true;
+    setTimeout(() => { voicePreviewBtn.disabled = false; }, 1500);
     speak(hindi ? "नमस्ते, मैं सिंड्रिक्स हूँ। मैं आपकी क्या मदद कर सकता हूँ?" : "Hello, I'm Cindrix. All systems are online. How can I help?");
   });
 
-  // ---------- voice: browser voices (fallback engine) ----------
+  // ---------- voice: device voices ----------
 
   let availableVoices = [];
+  const NATURAL_VOICE = /natural|neural|online|premium|enhanced|siri|google|samantha|daniel|karen|moira|rishi|veena|lekha|swara|madhur|neerja|prabhat|kalpana|hemant/i;
+
+  function scoreVoice(v, lang) {
+    const l = (v.lang || "").replace("_", "-").toLowerCase();
+    let s = 0;
+    if (lang === "hi") {
+      if (!l.startsWith("hi")) return -1;
+      s += 10;
+    } else {
+      if (!l.startsWith("en")) return -1;
+      s += l === "en-in" ? 4 : l === "en-gb" ? 3 : l === "en-us" ? 2 : 1;
+    }
+    if (NATURAL_VOICE.test(v.name)) s += 6;
+    if (v.default) s += 1;
+    return s;
+  }
+
+  function bestDeviceVoice(lang, naturalOnly) {
+    let best = null;
+    let bestScore = -1;
+    availableVoices.forEach((v) => {
+      const sc = scoreVoice(v, lang);
+      if (sc < 0 || (naturalOnly && !NATURAL_VOICE.test(v.name))) return;
+      if (sc > bestScore) { best = v; bestScore = sc; }
+    });
+    return best;
+  }
+
+  function deviceVoiceFor(lang) {
+    if (lang === "en" && voicePrefs.browserVoice) {
+      const picked = availableVoices.find((v) => v.name === voicePrefs.browserVoice);
+      if (picked) return picked;
+    }
+    return bestDeviceVoice(lang, false);
+  }
 
   function loadVoices() {
     availableVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-    if (!availableVoices.length) return;
-    const usable = availableVoices.filter((v) => /^(en|hi)/i.test(v.lang));
     voiceSelect.innerHTML = "";
-    (usable.length ? usable : availableVoices).forEach((v) => {
-      const opt = document.createElement("option");
-      opt.value = v.name;
-      opt.textContent = `${v.name} (${v.lang})`;
-      voiceSelect.appendChild(opt);
-    });
-    const has = (name) => !!name && availableVoices.some((v) => v.name === name);
-    if (has(voicePrefs.browserVoice)) {
-      voiceSelect.value = voicePrefs.browserVoice;
-    } else {
-      const neural = availableVoices.find((v) => /natural|online|premium|enhanced/i.test(v.name) && v.lang.startsWith("en"));
-      if (neural) voiceSelect.value = neural.name;
-    }
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = "Best available";
+    voiceSelect.appendChild(auto);
+    availableVoices
+      .filter((v) => /^(en|hi)/i.test(v.lang))
+      .sort((a, b) => scoreVoice(b, "en") - scoreVoice(a, "en"))
+      .forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+    voiceSelect.value = availableVoices.some((v) => v.name === voicePrefs.browserVoice) ? voicePrefs.browserVoice : "";
   }
   if ("speechSynthesis" in window) {
     loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+    if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    else window.speechSynthesis.onvoiceschanged = loadVoices;
   }
 
   // ---------- voice output ----------
+  // Engines: device (the browser's or phone's own voices, instant), Piper (free,
+  // runs on the server), Sarvam (user's own key). Anything that fails or is too
+  // slow falls back to the device voice, so a reply is never silent.
 
   const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  const FIRST_CLIP_TIMEOUT_MS = 4500;
   const ttsAudio = new Audio();
   ttsAudio.preload = "auto";
   ttsAudio.setAttribute("playsinline", "");
   let speakToken = 0;
   let audioUnlocked = false;
+  let piperSlow = 0;
+  const liveUtterances = new Set(); // keeps Chrome from dropping utterances mid-speech
 
-  // Safari and mobile browsers only allow audio started from a tap. Playing a
-  // silent clip during the tap that opens voice mode lets later replies play.
   function unlockAudio() {
     if (audioUnlocked) return;
     audioUnlocked = true;
@@ -1079,7 +1154,11 @@
       ttsAudio.play().catch(() => {});
     } catch (err) { /* ignore */ }
     if ("speechSynthesis" in window) {
-      try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (err) { /* ignore */ }
+      try {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      } catch (err) { /* ignore */ }
     }
   }
 
@@ -1105,14 +1184,13 @@
       .trim();
   }
 
-  // Short first chunk so the voice starts quickly; the rest is fetched while
-  // the previous chunk plays.
+  // Whole sentences, short enough to read as a caption.
   function splitForSpeech(text) {
     const sentences = text.match(/[^.!?।]+[.!?।]+["')\]]*\s*|[^.!?।]+$/g) || [text];
     const chunks = [];
     let current = "";
     sentences.forEach((s) => {
-      const limit = chunks.length === 0 ? 140 : 320;
+      const limit = chunks.length === 0 ? 120 : 190;
       if (current && (current + s).length > limit) {
         chunks.push(current.trim());
         current = s;
@@ -1124,40 +1202,204 @@
     return chunks;
   }
 
-  async function fetchSpeech(text) {
-    const provider = voicePrefs.provider === "sarvam" ? "sarvam" : "piper";
-    const res = await fetch("/api/tts", {
-      method: "POST",
-      headers: Object.assign({ "Content-Type": "application/json" }, provider === "sarvam" ? sarvamHeaders() : {}),
-      body: JSON.stringify({
-        text,
-        provider,
-        voiceEn: voicePrefs.piperEn,
-        voiceHi: voicePrefs.piperHi,
-        speaker: voicePrefs.sarvamSpeaker,
-      }),
-    });
-    if (!res.ok) {
-      let message = "Voice unavailable";
-      try { message = (await res.json()).error || message; } catch (err) { /* not JSON */ }
-      throw new Error(message);
-    }
-    return URL.createObjectURL(await res.blob());
+  function resolveEngine(lang) {
+    const p = voicePrefs.provider;
+    if (p === "sarvam" && getSarvamKey()) return "sarvam";
+    if (p === "piper") return "piper";
+    const device = bestDeviceVoice(lang, false);
+    if (p === "device") return device ? "device" : "piper";
+    // Automatic: a natural-sounding device voice is instant, so prefer it.
+    if (bestDeviceVoice(lang, true)) return "device";
+    if (piperSlow >= 2 && device) return "device";
+    return "piper";
   }
 
-  function playClip(url) {
+  function warmUpPiper() {
+    const p = voicePrefs.provider;
+    if (p !== "piper" && resolveEngine("en") !== "piper") return;
+    fetch("/api/tts/warmup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: voicePrefs.listenLang === "hi-IN" ? voicePrefs.piperHi : voicePrefs.piperEn }),
+    }).catch(() => {});
+  }
+
+  // Loudness envelope of a WAV clip (one value per 40 ms), read straight from
+  // the PCM data so the orb can pulse with the voice without touching playback.
+  function wavEnvelope(buf) {
+    try {
+      const dv = new DataView(buf);
+      if (dv.getUint32(0, false) !== 0x52494646) return null;
+      let off = 12, rate = 22050, bits = 16, channels = 1, dataStart = 0, dataLen = 0;
+      while (off + 8 <= dv.byteLength) {
+        const id = dv.getUint32(off, false);
+        const size = dv.getUint32(off + 4, true);
+        if (id === 0x666d7420) {
+          channels = dv.getUint16(off + 10, true);
+          rate = dv.getUint32(off + 12, true);
+          bits = dv.getUint16(off + 22, true);
+        } else if (id === 0x64617461) {
+          dataStart = off + 8;
+          dataLen = Math.min(size, dv.byteLength - dataStart);
+          break;
+        }
+        off += 8 + size + (size % 2);
+      }
+      if (!dataStart || bits !== 16) return null;
+      const step = Math.max(1, Math.floor(rate * 0.04)) * channels;
+      const total = dataLen / 2;
+      const env = [];
+      for (let i = 0; i < total; i += step) {
+        let sum = 0, n = 0;
+        for (let j = i; j < Math.min(total, i + step); j += channels * 4) {
+          const v = dv.getInt16(dataStart + j * 2, true) / 32768;
+          sum += v * v;
+          n++;
+        }
+        env.push(Math.min(1, Math.sqrt(sum / Math.max(1, n)) * 4));
+      }
+      return env;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function fetchSpeech(text, engine, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = timeoutMs ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: Object.assign({ "Content-Type": "application/json" }, engine === "sarvam" ? sarvamHeaders() : {}),
+        body: JSON.stringify({
+          text,
+          provider: engine,
+          voiceEn: voicePrefs.piperEn,
+          voiceHi: voicePrefs.piperHi,
+          speaker: voicePrefs.sarvamSpeaker,
+        }),
+      });
+      if (!res.ok) {
+        let message = "Voice unavailable";
+        try { message = (await res.json()).error || message; } catch (err) { /* not JSON */ }
+        throw new Error(message);
+      }
+      const buf = await res.arrayBuffer();
+      return { url: URL.createObjectURL(new Blob([buf], { type: "audio/wav" })), env: wavEnvelope(buf) };
+    } catch (err) {
+      if (err.name === "AbortError") { const e = new Error("slow"); e.slow = true; throw e; }
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function playClip(clip, token) {
     return new Promise((resolve, reject) => {
-      ttsAudio.onended = () => { URL.revokeObjectURL(url); resolve(); };
-      ttsAudio.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Couldn't play the audio")); };
-      ttsAudio.src = url;
-      ttsAudio.play().catch(reject);
+      let raf = 0;
+      const orb = activeSphere();
+      const pump = () => {
+        if (token !== speakToken) return;
+        if (clip.env && orb.setLevel) {
+          const idx = Math.floor(ttsAudio.currentTime / 0.04);
+          orb.setLevel(clip.env[idx] || 0);
+        }
+        raf = requestAnimationFrame(pump);
+      };
+      const done = (fn) => () => {
+        cancelAnimationFrame(raf);
+        URL.revokeObjectURL(clip.url);
+        fn();
+      };
+      ttsAudio.onended = done(resolve);
+      ttsAudio.onerror = done(() => reject(new Error("Couldn't play the audio")));
+      ttsAudio.src = clip.url;
+      ttsAudio.play().then(() => { raf = requestAnimationFrame(pump); }).catch((err) => {
+        cancelAnimationFrame(raf);
+        reject(err);
+      });
+    });
+  }
+
+  function speakUtterance(text, lang, token) {
+    return new Promise((resolve) => {
+      if (!("speechSynthesis" in window) || token !== speakToken) return resolve();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = deviceVoiceFor(lang);
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang;
+      } else {
+        utter.lang = lang === "hi" ? "hi-IN" : "en-IN";
+      }
+      const orb = activeSphere();
+      let pulse = 0;
+      const end = () => {
+        clearInterval(pulse);
+        liveUtterances.delete(utter);
+        resolve();
+      };
+      utter.onstart = () => {
+        if (token !== speakToken) return;
+        orb.setState("speaking");
+        // No audio stream to measure, so pulse the orb on a speech-like rhythm.
+        pulse = setInterval(() => { if (orb.setLevel) orb.setLevel(0.25 + Math.random() * 0.55); }, 110);
+      };
+      utter.onboundary = () => { if (orb.setLevel) orb.setLevel(0.85); };
+      utter.onend = end;
+      utter.onerror = end;
+      liveUtterances.add(utter);
+      try { window.speechSynthesis.resume(); } catch (err) { /* ignore */ }
+      window.speechSynthesis.speak(utter);
     });
   }
 
   function stopSpeaking() {
     speakToken++;
     try { ttsAudio.pause(); } catch (err) { /* ignore */ }
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+      window.speechSynthesis.cancel();
+    }
+    liveUtterances.clear();
+  }
+
+  async function runSpeech(chunks, lang, token) {
+    let i = 0;
+    let engine = resolveEngine(lang);
+    if (engine !== "device") {
+      try {
+        let pending = fetchSpeech(chunks[0], engine, FIRST_CLIP_TIMEOUT_MS);
+        while (i < chunks.length) {
+          const clip = await pending;
+          if (token !== speakToken) { URL.revokeObjectURL(clip.url); return; }
+          const chunk = chunks[i];
+          i++;
+          pending = i < chunks.length ? fetchSpeech(chunks[i], engine, 20000) : null;
+          if (pending) pending.catch(() => {});
+          vmCaption(chunk);
+          activeSphere().setState("speaking");
+          await playClip(clip, token);
+          if (token !== speakToken) return;
+        }
+        if (engine === "piper") piperSlow = 0;
+        return;
+      } catch (err) {
+        if (token !== speakToken) return;
+        if (engine === "piper") piperSlow++;
+        if (engine === "sarvam") flashStateMessage(err.message || "Sarvam voice unavailable", 3500);
+        engine = "device";
+      }
+    }
+    if (!("speechSynthesis" in window)) {
+      vmCaption(chunks.slice(i).join(" "));
+      return;
+    }
+    for (; i < chunks.length; i++) {
+      if (token !== speakToken) return;
+      vmCaption(chunks[i]);
+      await speakUtterance(chunks[i], lang, token);
+    }
   }
 
   function speak(text, onDone) {
@@ -1166,51 +1408,15 @@
     const clean = stripMarkdownForSpeech(text || "");
     const finish = () => {
       if (token !== speakToken) return;
-      activeSphere().setState("idle");
+      const orb = activeSphere();
+      if (orb.clearLevel) orb.clearLevel();
+      orb.setState("idle");
+      vmCaptionDone();
       if (onDone) onDone();
     };
     if (!clean) return finish();
-    if (voicePrefs.provider === "browser") return speakBrowser(clean, token, finish);
-
-    const chunks = splitForSpeech(clean);
-    (async () => {
-      let i = 0;
-      let pending = fetchSpeech(chunks[0]);
-      try {
-        while (i < chunks.length) {
-          const url = await pending;
-          if (token !== speakToken) { URL.revokeObjectURL(url); return; }
-          i++;
-          pending = i < chunks.length ? fetchSpeech(chunks[i]) : null;
-          if (pending) pending.catch(() => {});
-          activeSphere().setState("speaking");
-          await playClip(url);
-          if (token !== speakToken) return;
-        }
-        finish();
-      } catch (err) {
-        if (token !== speakToken) return;
-        flashStateMessage(`${err.message || "Voice unavailable"} — using browser voice`, 3500);
-        speakBrowser(chunks.slice(i).join(" "), token, finish);
-      }
-    })();
-  }
-
-  function speakBrowser(text, token, finish) {
-    if (!("speechSynthesis" in window) || !text) return finish();
-    const utter = new SpeechSynthesisUtterance(text);
-    if (isPredominantlyDevanagari(text)) {
-      const hindiVoice = availableVoices.find((v) => v.lang && v.lang.startsWith("hi"));
-      if (hindiVoice) utter.voice = hindiVoice;
-      utter.lang = "hi-IN";
-    } else {
-      const chosen = availableVoices.find((v) => v.name === voiceSelect.value);
-      if (chosen) utter.voice = chosen;
-    }
-    utter.onstart = () => { if (token === speakToken) activeSphere().setState("speaking"); };
-    utter.onend = finish;
-    utter.onerror = finish;
-    window.speechSynthesis.speak(utter);
+    const lang = isPredominantlyDevanagari(clean) ? "hi" : "en";
+    runSpeech(splitForSpeech(clean), lang, token).then(finish, finish);
   }
 
   // ---------- voice input ----------
@@ -1345,6 +1551,8 @@
         sum += n * n;
       }
       const rms = Math.sqrt(sum / data.length);
+      const orb = activeSphere();
+      if (orb.setLevel) orb.setLevel(Math.min(1, rms * 9));
       if (rms > SILENCE_RMS_THRESHOLD) {
         heardSpeech = true;
         clearTimeout(silenceTimer); silenceTimer = null;
@@ -1444,18 +1652,21 @@
 
   fetch("/api/config")
     .then((res) => res.json())
-    .then((data) => { serverSarvam = !!data.sarvamServerKey || data.sttProvider === "sarvam"; })
+    .then((data) => { serverSarvam = !!data.sarvamServerKey; })
     .catch(() => {});
 
   // ---------- voice mode ----------
 
   const voiceModeEl = document.getElementById("voiceMode");
-  const vmTranscript = document.getElementById("vmTranscript");
+  const vmCaptions = document.getElementById("vmCaptions");
+  const vmYou = document.getElementById("vmYou");
+  const vmSay = document.getElementById("vmSay");
   const vmStage = document.getElementById("vmStage");
   const vmStateEl = document.getElementById("vmState");
   const vmHint = document.getElementById("vmHint");
   const vmEngine = document.getElementById("vmEngine");
   const vmClose = document.getElementById("vmClose");
+  const vmCcBtn = document.getElementById("vmCcBtn");
   const voiceModeBtn = document.getElementById("voiceModeBtn");
   vmHint.dataset.default = vmHint.textContent;
 
@@ -1475,47 +1686,69 @@
       voiceSphere.setState(state);
       voiceModeEl.dataset.state = state;
       vmStateEl.textContent = VM_STATE_TEXT[state] || "";
+      if (state === "listening") vmCaptionsFade(true);
     },
     getState() { return voiceSphere.getState(); },
     setPaused(p) { voiceSphere.setPaused(p); },
+    setLevel(v) { voiceSphere.setLevel(v); },
+    clearLevel() { voiceSphere.clearLevel(); },
   };
 
   function engineLabel() {
-    const tts = voicePrefs.provider === "sarvam" && getSarvamKey() ? "SARVAM" : voicePrefs.provider === "browser" ? "BROWSER" : "PIPER";
+    const names = { device: "DEVICE VOICE", piper: "PIPER", sarvam: "SARVAM" };
     const lang = voicePrefs.listenLang === "hi-IN" ? "HI" : "EN";
-    return `${tts} · ${lang}`;
+    return `${names[resolveEngine(lang.toLowerCase())]} · ${lang}`;
   }
 
-  let vmInterimEl = null;
-  let vmAssistantEl = null;
-
-  function vmAddLine(role, text) {
-    const p = document.createElement("p");
-    p.className = `vm-line ${role === "user" ? "you" : ""}`;
-    p.textContent = text;
-    vmTranscript.appendChild(p);
-    while (vmTranscript.children.length > 14) vmTranscript.firstElementChild.remove();
-    return p;
+  // Captions: what you said (small) and the sentence being spoken (large).
+  let captionFadeTimer = null;
+  function setCaption(el, text) {
+    el.textContent = text;
+    el.classList.remove("in");
+    void el.offsetWidth;
+    if (text) el.classList.add("in");
+  }
+  function vmCaptionsFade(fade) {
+    clearTimeout(captionFadeTimer);
+    vmCaptions.classList.toggle("faded", !!fade);
   }
   function vmShowInterim(text) {
     if (!voiceModeOpen) return;
-    if (!text) { if (vmInterimEl) { vmInterimEl.remove(); vmInterimEl = null; } return; }
-    if (!vmInterimEl) vmInterimEl = vmAddLine("user", "");
-    vmInterimEl.textContent = text;
+    vmCaptionsFade(false);
+    vmYou.classList.add("interim");
+    vmYou.textContent = text;
+    if (text) vmSay.textContent = "";
   }
   function vmOnUser(text) {
     if (!voiceModeOpen) return;
-    if (vmInterimEl) { vmInterimEl.textContent = text; vmInterimEl = null; }
-    else vmAddLine("user", text);
+    vmCaptionsFade(false);
+    vmYou.classList.remove("interim");
+    setCaption(vmYou, text);
+    vmSay.textContent = "";
   }
-  function vmOnAssistantStart() {
+  function vmOnAssistantStart() {}
+  function vmOnAssistantUpdate() {}
+  function vmCaption(text) {
     if (!voiceModeOpen) return;
-    vmAssistantEl = vmAddLine("assistant", "");
+    vmCaptionsFade(false);
+    setCaption(vmSay, text);
   }
-  function vmOnAssistantUpdate(text) {
-    if (!voiceModeOpen || !vmAssistantEl) return;
-    vmAssistantEl.textContent = stripMarkdownForSpeech(text);
+  function vmCaptionDone() {
+    if (!voiceModeOpen) return;
+    clearTimeout(captionFadeTimer);
+    captionFadeTimer = setTimeout(() => vmCaptions.classList.add("faded"), 7000);
   }
+  function syncCaptionsUI() {
+    vmCaptions.hidden = !voicePrefs.captions;
+    vmCcBtn.classList.toggle("on", voicePrefs.captions);
+    vmCcBtn.setAttribute("aria-pressed", String(voicePrefs.captions));
+  }
+  vmCcBtn.addEventListener("click", () => {
+    voicePrefs.captions = !voicePrefs.captions;
+    saveVoicePrefs();
+    syncCaptionsUI();
+  });
+  syncCaptionsUI();
 
   function openVoiceMode(originEl) {
     if (voiceModeOpen) return;
@@ -1527,7 +1760,10 @@
     lastFocusBeforeVoice = document.activeElement;
     voiceModeOpen = true;
     vmEngine.textContent = engineLabel();
-    vmTranscript.innerHTML = "";
+    vmYou.textContent = "";
+    vmSay.textContent = "";
+    vmCaptionsFade(false);
+    warmUpPiper();
     voiceModeEl.hidden = false;
     voiceModeEl.classList.remove("closing");
     document.body.style.overflow = "hidden";
@@ -1547,8 +1783,6 @@
     sarvamStt.stop();
     stopSpeaking();
     voiceModeOpen = false;
-    vmInterimEl = null;
-    vmAssistantEl = null;
     voiceModeEl.classList.add("closing");
     setTimeout(() => {
       if (voiceModeOpen) return;
@@ -2152,6 +2386,32 @@
     document.addEventListener("mouseleave", () => {
       chars.forEach((c) => { c.style.transform = ""; c.style.color = ""; });
     });
+  })();
+
+  // ---------- magnetic buttons ----------
+
+  (function magnetic() {
+    if (reduceMotion || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const items = [
+      { el: document.querySelector(".composer-send"), pull: 0.32, reach: 70 },
+      { el: document.getElementById("newChatBtn"), pull: 0.1, reach: 50 },
+    ].filter((i) => i.el);
+    let frame = 0, mx = 0, my = 0;
+    function update() {
+      frame = 0;
+      items.forEach(({ el, pull, reach }) => {
+        const r = el.getBoundingClientRect();
+        const dx = mx - (r.left + r.width / 2);
+        const dy = my - (r.top + r.height / 2);
+        const near = Math.max(Math.abs(dx) - r.width / 2, Math.abs(dy) - r.height / 2) < reach;
+        el.style.translate = near ? `${(dx * pull).toFixed(1)}px ${(dy * pull).toFixed(1)}px` : "";
+      });
+    }
+    window.addEventListener("mousemove", (e) => {
+      mx = e.clientX;
+      my = e.clientY;
+      if (!frame) frame = requestAnimationFrame(update);
+    }, { passive: true });
   })();
 
   // ---------- liquid glass refraction (Chromium desktop only) ----------

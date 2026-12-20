@@ -77,6 +77,13 @@ def voices():
     })
 
 
+@bp.route("/tts/warmup", methods=["POST"])
+def tts_warmup():
+    data = request.get_json(silent=True) or {}
+    tts.warm_up(data.get("voice"))
+    return jsonify({"ok": True}), 202
+
+
 @bp.route("/tts", methods=["POST"])
 def text_to_speech():
     data = request.get_json(silent=True) or {}

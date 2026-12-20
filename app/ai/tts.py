@@ -133,6 +133,19 @@ def _load_piper(voice_id: str):
     return voice
 
 
+def warm_up(voice_id: Optional[str] = None) -> None:
+    """Load a Piper voice in the background so the first reply isn't slow."""
+    voice_id = voice_id if voice_id in _PIPER_BY_ID else DEFAULT_PIPER_EN
+
+    def _load():
+        try:
+            _load_piper(voice_id)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("[tts] warm-up failed for %s: %s", voice_id, e)
+
+    threading.Thread(target=_load, daemon=True).start()
+
+
 def synthesize_piper(text: str, voice_en: Optional[str], voice_hi: Optional[str]) -> bytes:
     hindi = is_hindi(text)
     if hindi:
