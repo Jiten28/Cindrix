@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "新对话",
+    "recent": "最近",
+    "analytics": "分析",
+    "settings": "设置",
+    "profile": "个人资料",
+    "admin": "管理",
+    "toggleSidebar": "切换侧边栏"
+  },
+  "topbar": {
+    "modelSelectTitle": "AI 模型",
+    "exportConversation": "导出对话",
+    "exportMarkdown": "导出为 Markdown",
+    "exportJson": "导出为 JSON",
+    "languageLabel": "语言",
+    "switchToLight": "切换到浅色主题",
+    "switchToDark": "切换到深色主题",
+    "voiceMode": "语音模式"
+  },
+  "landing": {
+    "title": "用语音提问，获得有依据的回答。",
+    "subtitle": "说话或打字。Cindrix 会根据知识库、实时数据和你的文档来回答。",
+    "eyebrow": "在线 · 多语言"
+  },
+  "chips": {
+    "uploadDocOrImage": "上传文档或图片",
+    "voiceMode": "开始语音模式",
+    "weather": "附近天气",
+    "crypto": "比特币价格",
+    "summarize": "总结文档",
+    "knowledge": "询问知识库",
+    "code": "编写代码"
+  },
+  "composer": {
+    "placeholder": "向 Cindrix 提问",
+    "attach": "附加文件或选择快捷方式",
+    "startVoiceChat": "开始语音模式",
+    "stopVoiceChat": "结束语音模式",
+    "voiceNotSupported": "此浏览器不支持语音输入。请在设置中添加 Sarvam 密钥，或使用 Chrome、Edge 或 Safari。",
+    "sendMessage": "发送消息",
+    "removeAttachment": "移除附件",
+    "dictate": "听写（语音转文字）"
+  },
+  "chatList": {
+    "empty": "暂无对话"
+  },
+  "plus": {
+    "files": "添加文件或照片",
+    "filesHint": "PDF、Word、文本或图片",
+    "camera": "拍照",
+    "voiceMode": "语音模式",
+    "voiceModeHint": "与 Cindrix 语音对话",
+    "handsFree": "免提",
+    "handsFreeHint": "每次回复后继续聆听",
+    "quick": "快捷提问"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "Nova conversa",
+    "recent": "Recentes",
+    "analytics": "Análises",
+    "settings": "Configurações",
+    "profile": "Perfil",
+    "admin": "Admin",
+    "toggleSidebar": "Alternar barra lateral"
+  },
+  "topbar": {
+    "modelSelectTitle": "Modelo de IA",
+    "exportConversation": "Exportar conversa",
+    "exportMarkdown": "Exportar como Markdown",
+    "exportJson": "Exportar como JSON",
+    "languageLabel": "Idioma",
+    "switchToLight": "Mudar para tema claro",
+    "switchToDark": "Mudar para tema escuro",
+    "voiceMode": "Modo de voz"
+  },
+  "landing": {
+    "title": "Pergunte por voz. Receba respostas fundamentadas.",
+    "subtitle": "Fale ou digite. O Cindrix responde com base no seu conhecimento, dados ao vivo e seus documentos.",
+    "eyebrow": "Online · Multilíngue"
+  },
+  "chips": {
+    "uploadDocOrImage": "Enviar documento ou imagem",
+    "voiceMode": "Iniciar modo de voz",
+    "weather": "Clima perto de mim",
+    "crypto": "Preço do Bitcoin",
+    "summarize": "Resumir um documento",
+    "knowledge": "Perguntar à base de conhecimento",
+    "code": "Escrever código"
+  },
+  "composer": {
+    "placeholder": "Pergunte qualquer coisa ao Cindrix",
+    "attach": "Anexar um arquivo ou escolher um atalho",
+    "startVoiceChat": "Iniciar modo de voz",
+    "stopVoiceChat": "Encerrar modo de voz",
+    "voiceNotSupported": "A entrada de voz não é suportada neste navegador. Adicione uma chave Sarvam nas Configurações ou use Chrome, Edge ou Safari.",
+    "sendMessage": "Enviar mensagem",
+    "removeAttachment": "Remover anexo",
+    "dictate": "Ditar (fala para texto)"
+  },
+  "chatList": {
+    "empty": "Nenhuma conversa ainda"
+  },
+  "plus": {
+    "files": "Adicionar arquivos ou fotos",
+    "filesHint": "PDF, Word, texto ou imagens",
+    "camera": "Tirar uma foto",
+    "voiceMode": "Modo de voz",
+    "voiceModeHint": "Converse com o Cindrix em voz alta",
+    "handsFree": "Mãos livres",
+    "handsFreeHint": "Continua ouvindo após cada resposta",
+    "quick": "Perguntas rápidas"
+  }
+}

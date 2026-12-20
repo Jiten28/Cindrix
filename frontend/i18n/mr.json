@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "नवीन चॅट",
+    "recent": "अलीकडील",
+    "analytics": "विश्लेषण",
+    "settings": "सेटिंग्ज",
+    "profile": "प्रोफाइल",
+    "admin": "अ‍ॅडमिन",
+    "toggleSidebar": "साइडबार दाखवा/लपवा"
+  },
+  "topbar": {
+    "modelSelectTitle": "AI मॉडेल",
+    "exportConversation": "संभाषण एक्सपोर्ट करा",
+    "exportMarkdown": "Markdown म्हणून एक्सपोर्ट",
+    "exportJson": "JSON म्हणून एक्सपोर्ट",
+    "languageLabel": "भाषा",
+    "switchToLight": "लाइट थीमवर जा",
+    "switchToDark": "डार्क थीमवर जा",
+    "voiceMode": "व्हॉइस मोड"
+  },
+  "landing": {
+    "title": "आवाजात विचारा. विश्वासार्ह उत्तरे मिळवा.",
+    "subtitle": "बोला किंवा टाइप करा. Cindrix त्याच्या ज्ञानभांडार, लाइव्ह डेटा आणि तुमच्या कागदपत्रांतून उत्तर देतो.",
+    "eyebrow": "ऑनलाइन · बहुभाषिक"
+  },
+  "chips": {
+    "uploadDocOrImage": "दस्तऐवज किंवा फोटो अपलोड करा",
+    "voiceMode": "व्हॉइस मोड सुरू करा",
+    "weather": "माझ्या जवळचे हवामान",
+    "crypto": "बिटकॉइनची किंमत",
+    "summarize": "दस्तऐवजाचा सारांश",
+    "knowledge": "ज्ञानभांडाराला विचारा",
+    "code": "कोड लिहा"
+  },
+  "composer": {
+    "placeholder": "Cindrix ला काहीही विचारा",
+    "attach": "फाइल जोडा किंवा शॉर्टकट निवडा",
+    "startVoiceChat": "व्हॉइस मोड सुरू करा",
+    "stopVoiceChat": "व्हॉइस मोड बंद करा",
+    "voiceNotSupported": "या ब्राउझरमध्ये व्हॉइस इनपुट समर्थित नाही. सेटिंग्जमध्ये Sarvam की जोडा, किंवा Chrome, Edge किंवा Safari वापरा.",
+    "sendMessage": "संदेश पाठवा",
+    "removeAttachment": "जोडणी काढा",
+    "dictate": "डिक्टेट (बोलण्यातून मजकूर)"
+  },
+  "chatList": {
+    "empty": "अजून संभाषणे नाहीत"
+  },
+  "plus": {
+    "files": "फाइल्स किंवा फोटो जोडा",
+    "filesHint": "PDF, Word, मजकूर किंवा फोटो",
+    "camera": "फोटो काढा",
+    "voiceMode": "व्हॉइस मोड",
+    "voiceModeHint": "Cindrix शी मोठ्याने बोला",
+    "handsFree": "हँड्स-फ्री",
+    "handsFreeHint": "प्रत्येक उत्तरानंतर ऐकत राहतो",
+    "quick": "झटपट प्रश्न"
+  }
+}

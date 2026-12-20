@@ -21,12 +21,12 @@
   "landing": {
     "title": "Demandez à voix haute. Obtenez des réponses sourcées.",
     "subtitle": "Parlez ou écrivez. Cindrix répond à partir de sa base de connaissances, de données en direct et de vos documents.",
-    "eyebrow": "En ligne · anglais et hindi"
+    "eyebrow": "En ligne · Multilingue"
   },
   "chips": {
     "uploadDocOrImage": "Importer un document ou une image",
     "voiceMode": "Lancer le mode vocal",
-    "weather": "Météo à Delhi",
+    "weather": "Météo près de chez moi",
     "crypto": "Cours du Bitcoin",
     "summarize": "Résumer un document",
     "knowledge": "Interroger la base de connaissances",

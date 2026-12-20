@@ -746,6 +746,50 @@ select.form-input {
   cursor: pointer;
 }
 .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Themed dropdown list (Chrome/Edge 135+). Other browsers keep the native list. */
+@supports (appearance: base-select) {
+  select.form-input, select.form-input::picker(select) { appearance: base-select; }
+  select.form-input {
+    display: flex; align-items: center; justify-content: space-between;
+    background-image: none;
+    padding-right: 12px;
+  }
+  select.form-input::picker-icon {
+    content: ""; width: 14px; height: 14px; margin-left: 8px;
+    background: var(--text-3);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform .2s var(--ease);
+  }
+  select.form-input:open::picker-icon { transform: rotate(180deg); }
+  select.form-input:open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  select.form-input::picker(select) {
+    margin-top: 6px; padding: 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--card);
+    box-shadow: var(--shadow-2);
+    max-height: 280px; overflow-y: auto;
+    opacity: 0; transform: translateY(-4px);
+    transition: opacity .15s, transform .15s var(--ease), overlay .15s allow-discrete, display .15s allow-discrete;
+  }
+  select.form-input:open::picker(select) { opacity: 1; transform: none; }
+  @starting-style { select.form-input:open::picker(select) { opacity: 0; transform: translateY(-4px); } }
+  select.form-input option {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 38px; padding: 8px 10px;
+    border-radius: var(--r-sm);
+    font-size: 15px; color: var(--text);
+    background: transparent; cursor: pointer;
+  }
+  select.form-input option:hover, select.form-input option:focus-visible {
+    background: rgba(var(--text-rgb), .06); outline: none;
+  }
+  select.form-input option:checked { color: var(--accent-text); font-weight: 500; background: var(--accent-soft); }
+  select.form-input option::checkmark { content: "✓"; order: 1; margin-left: auto; color: var(--accent); }
+  select.form-input option:not(:checked)::checkmark { visibility: hidden; }
+}
 .form-error { margin: 0; min-height: 0; font-size: 13px; color: var(--danger); }
 .form-error:empty, .form-success:empty { display: none; }
 .form-success { margin: 0; font-size: 13px; color: var(--success); }

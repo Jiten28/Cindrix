@@ -33,6 +33,34 @@ _CRYPTO_RE = re.compile(r"\b(price of|cost of)\s+([a-zA-Z]+)", re.IGNORECASE)
 _SEARCH_RE = re.compile(r"\bsearch(?: for)?\s+(.+)", re.IGNORECASE)
 _IMAGE_RE = re.compile(r"\bimage(?:s)? of\s+(.+)", re.IGNORECASE)
 
+# Cheap pre-check before the planner (an extra LLM round trip). Only messages
+# that might need live data go to the planner; everything else streams straight
+# away. Non-Latin, non-Devanagari scripts always go to the planner since these
+# keywords can't cover them.
+_MAYBE_TOOL_RE = re.compile(
+    r"\b(weather|forecast|temperature|rain|raining|umbrella|humid|humidity|wind|snow|sunny|hot|cold|"
+    r"mausam|barish|baarish|garmi|sardi|thand|"
+    r"price|prices|rate|cost|worth|bitcoin|btc|ethereum|eth|solana|sol|crypto|coin|stock|share|nifty|sensex|"
+    r"bhav|keemat|kimat|daam|"
+    r"news|latest|recent|today|tonight|tomorrow|yesterday|week|now|current|currently|live|update|updates|"
+    r"score|match|won|winner|result|results|election|release|released|launch|"
+    r"search|google|look up|lookup|find|who is|what happened|"
+    r"khabar|aaj|kal|abhi|"
+    r"tiempo|clima|precio|noticias|hoy|m[ée]t[ée]o|prix|actualit[ée]s|aujourd|wetter|preis|nachrichten|heute|"
+    r"20[2-3]\d)\b"
+    r"|मौसम|बारिश|तापमान|कीमत|भाव|खबर|ख़बर|आज|कल|अभी|ताज़ा|ताजा",
+    re.IGNORECASE,
+)
+_OTHER_SCRIPT_RE = re.compile(r"[^\x00-\x7F\u0900-\u097F\u00C0-\u024F\u2000-\u206F\u20B9°]")
+
+
+def _maybe_needs_tool(text: str, context: str) -> bool:
+    if _MAYBE_TOOL_RE.search(text) or _OTHER_SCRIPT_RE.search(text):
+        return True
+    # Short follow-ups ("and in Mumbai?", "what about Pune") after a tool answer.
+    last_turns = context[-600:]
+    return len(text.split()) <= 6 and bool(_MAYBE_TOOL_RE.search(last_turns))
+
 _kb_store: Optional[VectorStore] = None
 _kb_store_load_attempted = False
 
@@ -45,6 +73,37 @@ _PERSONA = (
     "models but are not their default assistant, so never claim to be built by "
     "whoever trained them."
 )
+
+
+# Reply-language rule, decided per message. Hindi in (Devanagari or Roman
+# Hinglish) -> Hinglish reply in Roman letters; English -> English only;
+# any other language -> reply in that language.
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+_HINGLISH_WORDS = {
+    "hai", "hain", "kya", "kyu", "kyun", "kaise", "kaisa", "kaisi", "kab", "kahan", "kitna", "kitne",
+    "mera", "meri", "mere", "mujhe", "tera", "tumhara", "aap", "aapka", "tum", "hum", "humko",
+    "batao", "bataiye", "bata", "karo", "karna", "kar", "raha", "rahi", "rahe", "tha", "thi", "hoga",
+    "nahi", "nahin", "haan", "accha", "acha", "theek", "thik", "yaar", "bhai", "chahiye", "wala",
+    "wali", "kuch", "aaj", "kal", "abhi", "matlab", "samjhao", "dikhao", "ke", "ka", "ki", "ko",
+    "se", "mein", "par", "aur", "bhi", "sab", "kaun", "kon", "lagta", "hota", "hoti", "jao", "chalo",
+}
+
+
+def _is_hindi_input(text: str) -> bool:
+    if _DEVANAGARI_RE.search(text):
+        return True
+    words = re.findall(r"[a-z]+", text.lower())
+    hits = sum(1 for w in words if w in _HINGLISH_WORDS)
+    return hits >= 2 or (hits == 1 and len(words) <= 3)
+
+
+def _language_rule(text: str) -> str:
+    if _is_hindi_input(text):
+        return (" Language: the user wrote in Hindi, so reply in Hinglish — a natural mix of Hindi and "
+                "English written only in Roman (English) letters, the way people text in India. "
+                "Never use Devanagari script.")
+    return (" Language: if the user wrote in English, reply only in English (no Hindi or Hinglish). "
+            "If they wrote in another language (Spanish, Tamil, Japanese, etc.), reply in that same language and script.")
 
 
 def get_kb_store() -> Optional[VectorStore]:
@@ -80,7 +139,7 @@ _CITY_FIRST_RE = re.compile(r"(.+?)\s+(?:weather|forecast|temperature)\b", re.IG
 _CITY_NOISE_RE = re.compile(
     r"\b(weather|forecast|temperature|today|tonight|tomorrow|right now|now|"
     r"currently|like|what'?s|whats|what|is|the|please|tell me|it|there|how|how'?s|"
-    r"here|outside|my|city|area|in|aaj|kal|kaisa|hai|"
+    r"here|outside|near|me|where|i am|my|city|area|in|aaj|kal|kaisa|hai|"
     r"going to be|gonna be|will|be)\b|मौसम|तापमान|क्या|है|बताओ|बताइए",
     re.IGNORECASE,
 )
@@ -243,7 +302,7 @@ def stream_route_query(
     client = client or {}
     meta = meta if meta is not None else {}
     today = _today(client.get("timezone"))
-    persona = f"{_PERSONA} Today is {today}."
+    persona = f"{_PERSONA}{_language_rule(user_input)} Today is {today}."
     name_context = f" The user's name is {user_display_name}." if user_display_name else ""
     context = recent_context(user_id, conversation_id)
     planner_context = context.rsplit("\n", 1)[0] if context.endswith(user_input) else context
@@ -252,7 +311,7 @@ def stream_route_query(
     is_small_talk = len(user_input.split()) <= 4 and guardrails._GREETING_RE.match(user_input.strip())
     if _IMAGE_RE.search(user_input):
         plan = None
-    elif is_small_talk:
+    elif is_small_talk or not _maybe_needs_tool(user_input, planner_context):
         plan = []
     else:
         plan = plan_tools(user_input, planner_context, today, _where(client))
@@ -267,8 +326,8 @@ def stream_route_query(
             f"{persona}{name_context}\n\n"
             f"Conversation so far:\n{context}\n\n"
             f"Live data fetched just now:\n\n" + "\n\n".join(blocks) + "\n\n"
-            f"Answer the user's latest message using this live data. Be natural and brief. Reply in the "
-            f"same language and script the user wrote in (Hinglish in Roman letters stays Hinglish). "
+            f"Answer the user's latest message using this live data. Be natural and brief. Follow the "
+            f"language rule above. "
             f"Name the place for weather. If a lookup failed, say so plainly and never guess numbers. "
             f"Add source links only for web search results: end with the 1–3 most useful ones as "
             f"markdown links. Don't add links for weather or crypto.\n\n"

@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "Новый чат",
+    "recent": "Недавние",
+    "analytics": "Аналитика",
+    "settings": "Настройки",
+    "profile": "Профиль",
+    "admin": "Админ",
+    "toggleSidebar": "Показать/скрыть боковую панель"
+  },
+  "topbar": {
+    "modelSelectTitle": "Модель ИИ",
+    "exportConversation": "Экспорт беседы",
+    "exportMarkdown": "Экспорт в Markdown",
+    "exportJson": "Экспорт в JSON",
+    "languageLabel": "Язык",
+    "switchToLight": "Светлая тема",
+    "switchToDark": "Тёмная тема",
+    "voiceMode": "Голосовой режим"
+  },
+  "landing": {
+    "title": "Спрашивайте голосом. Получайте обоснованные ответы.",
+    "subtitle": "Говорите или печатайте. Cindrix отвечает на основе базы знаний, актуальных данных и ваших документов.",
+    "eyebrow": "Онлайн · Многоязычный"
+  },
+  "chips": {
+    "uploadDocOrImage": "Загрузить документ или изображение",
+    "voiceMode": "Включить голосовой режим",
+    "weather": "Погода рядом со мной",
+    "crypto": "Курс биткоина",
+    "summarize": "Кратко изложить документ",
+    "knowledge": "Спросить базу знаний",
+    "code": "Написать код"
+  },
+  "composer": {
+    "placeholder": "Спросите Cindrix о чём угодно",
+    "attach": "Прикрепить файл или выбрать быстрый запрос",
+    "startVoiceChat": "Включить голосовой режим",
+    "stopVoiceChat": "Завершить голосовой режим",
+    "voiceNotSupported": "Голосовой ввод не поддерживается в этом браузере. Добавьте ключ Sarvam в настройках или используйте Chrome, Edge или Safari.",
+    "sendMessage": "Отправить сообщение",
+    "removeAttachment": "Удалить вложение",
+    "dictate": "Диктовка (речь в текст)"
+  },
+  "chatList": {
+    "empty": "Пока нет бесед"
+  },
+  "plus": {
+    "files": "Добавить файлы или фото",
+    "filesHint": "PDF, Word, текст или изображения",
+    "camera": "Сделать фото",
+    "voiceMode": "Голосовой режим",
+    "voiceModeHint": "Говорите с Cindrix вслух",
+    "handsFree": "Без рук",
+    "handsFreeHint": "Продолжает слушать после каждого ответа",
+    "quick": "Быстрые запросы"
+  }
+}

@@ -577,12 +577,20 @@
     });
   });
 
+  // Location-based prompts (e.g. "Weather near me"): if we don't know where the
+  // user is yet, ask the browser once before sending. If they block it, the
+  // message still goes and Cindrix asks for a city with a one-tap location button.
+  async function runQuickPrompt(el) {
+    const prompt = el.dataset.prompt;
+    if (el.dataset.needsLocation && !locPrefs.homeCity && !locPrefs.useLocation) {
+      await enableLocation();
+    }
+    if (/[?.]$/.test(prompt)) sendMessage(prompt, false);
+    else fillComposer(prompt);
+  }
+
   document.querySelectorAll(".chip[data-prompt]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const prompt = chip.dataset.prompt;
-      if (/[?.]$/.test(prompt)) sendMessage(prompt, false);
-      else fillComposer(prompt);
-    });
+    chip.addEventListener("click", () => runQuickPrompt(chip));
   });
 
   // ---------- messages ----------
@@ -725,8 +733,12 @@
     const ctx = { homeCity: locPrefs.homeCity || "" };
     try { ctx.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (err) { /* ignore */ }
     if (locPrefs.useLocation) {
-      if (!lastCoords || Date.now() - lastCoords.t > 15 * 60 * 1000) {
+      // Only block on the first fix; after that, send the last known position
+      // and refresh it in the background so messages aren't held up.
+      if (!lastCoords) {
         await Promise.race([requestDeviceLocation(), new Promise((r) => setTimeout(r, 2500))]);
+      } else if (Date.now() - lastCoords.t > 15 * 60 * 1000) {
+        requestDeviceLocation();
       }
       if (lastCoords) { ctx.lat = lastCoords.lat; ctx.lon = lastCoords.lon; }
     }
@@ -932,9 +944,7 @@
   attachMenu.querySelectorAll(".menu-item[data-prompt]").forEach((item) => {
     item.addEventListener("click", () => {
       closeAttachMenu();
-      const prompt = item.dataset.prompt;
-      if (/[?.]$/.test(prompt)) sendMessage(prompt, false);
-      else fillComposer(prompt);
+      runQuickPrompt(item);
     });
   });
   const cameraInput = document.getElementById("cameraInput");

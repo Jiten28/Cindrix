@@ -14,6 +14,15 @@
     { code: "es", label: "Español" },
     { code: "fr", label: "Français" },
     { code: "hi", label: "हिन्दी" },
+    { code: "bn", label: "বাংলা" },
+    { code: "mr", label: "मराठी" },
+    { code: "ta", label: "தமிழ்" },
+    { code: "te", label: "తెలుగు" },
+    { code: "de", label: "Deutsch" },
+    { code: "pt", label: "Português" },
+    { code: "ru", label: "Русский" },
+    { code: "ja", label: "日本語" },
+    { code: "zh", label: "中文" },
   ];
   const STORAGE_KEY = "cindrix-lang";
 
@@ -28,14 +37,19 @@
     return SUPPORTED_LANGS.some((l) => l.code === browserLang) ? browserLang : "en";
   }
 
-  async function loadResources() {
+  // Only fetch the languages actually needed (current + English fallback);
+  // others load on demand when the user switches.
+  async function fetchLang(code) {
+    const res = await fetch(`i18n/${code}.json`);
+    return res.json();
+  }
+
+  async function loadResources(initial) {
     const resources = {};
-    await Promise.all(
-      SUPPORTED_LANGS.map(async ({ code }) => {
-        const res = await fetch(`i18n/${code}.json`);
-        resources[code] = { translation: await res.json() };
-      })
-    );
+    const codes = initial === "en" ? ["en"] : ["en", initial];
+    await Promise.all(codes.map(async (code) => {
+      resources[code] = { translation: await fetchLang(code) };
+    }));
     return resources;
   }
 
@@ -74,6 +88,11 @@
   }
 
   async function changeLanguage(lang) {
+    if (!window.i18next.hasResourceBundle(lang, "translation")) {
+      try {
+        window.i18next.addResourceBundle(lang, "translation", await fetchLang(lang));
+      } catch (err) { /* falls back to English */ }
+    }
     await window.i18next.changeLanguage(lang);
     try {
       localStorage.setItem(STORAGE_KEY, lang);
@@ -96,9 +115,10 @@
     apply: applyTranslations,
     changeLanguage,
     ready: (async function init() {
-      const resources = await loadResources();
+      const lng = detectInitialLang();
+      const resources = await loadResources(lng);
       await window.i18next.init({
-        lng: detectInitialLang(),
+        lng,
         fallbackLng: "en",
         resources,
         interpolation: { escapeValue: false },

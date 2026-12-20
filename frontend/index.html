@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-<meta name="description" content="Cindrix is a voice assistant that answers from verified sources, in English and Hindi." />
+<meta name="description" content="Cindrix is a voice assistant that answers from verified sources, in English, Hindi and many other languages." />
 <meta name="theme-color" content="#0E0D0B" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -143,13 +143,13 @@
       </div>
       <p class="sphere-state" id="sphereState" aria-live="polite"></p>
 
-      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span data-i18n="landing.eyebrow">Online · English and Hindi</span></p>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span data-i18n="landing.eyebrow">Online · Multilingual</span></p>
       <h1 class="landing-title" id="landingTitle" data-i18n="landing.title">Ask by voice. Get grounded answers.</h1>
       <p class="landing-subtitle" data-i18n="landing.subtitle">Talk or type. Cindrix answers from its knowledge base, live data and your documents.</p>
 
       <div class="suggestions">
         <button class="chip" data-action="voice"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="chips.voiceMode">Start voice mode</span></button>
-        <button class="chip" data-prompt="What's the weather in Delhi right now?"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather in Delhi</span></button>
+        <button class="chip" data-prompt="What's the weather near me right now?" data-needs-location="1"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather near me</span></button>
         <button class="chip" data-prompt="What's the price of Bitcoin today?"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg><span data-i18n="chips.crypto">Bitcoin price</span></button>
         <button class="chip" data-action="upload"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="chips.summarize">Summarize a document</span></button>
         <button class="chip" data-prompt="Ask the knowledge base: "><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="chips.knowledge">Ask the knowledge base</span></button>
@@ -179,7 +179,7 @@
           <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="true" id="attachMenuHandsFree"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg><span class="mi-text"><span data-i18n="plus.handsFree">Hands-free</span><small data-i18n="plus.handsFreeHint">Keeps listening after each reply</small></span><span class="switch" aria-hidden="true"></span></button>
           <div class="menu-divider"></div>
           <p class="menu-label" data-i18n="plus.quick">Quick asks</p>
-          <button type="button" class="menu-item" role="menuitem" data-prompt="What's the weather in Delhi right now?"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather in Delhi</span></button>
+          <button type="button" class="menu-item" role="menuitem" data-prompt="What's the weather near me right now?" data-needs-location="1"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather near me</span></button>
           <button type="button" class="menu-item" role="menuitem" data-prompt="What's the price of Bitcoin today?"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg><span data-i18n="chips.crypto">Bitcoin price</span></button>
           <button type="button" class="menu-item" role="menuitem" data-prompt="Ask the knowledge base: "><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="chips.knowledge">Ask the knowledge base</span></button>
           <button type="button" class="menu-item" role="menuitem" data-prompt="Write code for "><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg><span data-i18n="chips.code">Write code</span></button>

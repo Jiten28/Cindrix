@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "కొత్త చాట్",
+    "recent": "ఇటీవలివి",
+    "analytics": "విశ్లేషణలు",
+    "settings": "సెట్టింగ్‌లు",
+    "profile": "ప్రొఫైల్",
+    "admin": "అడ్మిన్",
+    "toggleSidebar": "సైడ్‌బార్ మార్చు"
+  },
+  "topbar": {
+    "modelSelectTitle": "AI మోడల్",
+    "exportConversation": "సంభాషణను ఎగుమతి చేయి",
+    "exportMarkdown": "Markdown గా ఎగుమతి",
+    "exportJson": "JSON గా ఎగుమతి",
+    "languageLabel": "భాష",
+    "switchToLight": "లైట్ థీమ్‌కు మారు",
+    "switchToDark": "డార్క్ థీమ్‌కు మారు",
+    "voiceMode": "వాయిస్ మోడ్"
+  },
+  "landing": {
+    "title": "గొంతుతో అడగండి. ఆధారమైన సమాధానాలు పొందండి.",
+    "subtitle": "మాట్లాడండి లేదా టైప్ చేయండి. Cindrix తన జ్ఞానభాండారం, లైవ్ డేటా మరియు మీ పత్రాల నుండి సమాధానం ఇస్తుంది.",
+    "eyebrow": "ఆన్‌లైన్ · బహుభాషా"
+  },
+  "chips": {
+    "uploadDocOrImage": "పత్రం లేదా చిత్రాన్ని అప్‌లోడ్ చేయి",
+    "voiceMode": "వాయిస్ మోడ్ ప్రారంభించు",
+    "weather": "నా దగ్గర వాతావరణం",
+    "crypto": "బిట్‌కాయిన్ ధర",
+    "summarize": "పత్రాన్ని సంగ్రహించు",
+    "knowledge": "జ్ఞానభాండారాన్ని అడుగు",
+    "code": "కోడ్ రాయి"
+  },
+  "composer": {
+    "placeholder": "Cindrix ని ఏదైనా అడగండి",
+    "attach": "ఫైల్ జోడించు లేదా షార్ట్‌కట్ ఎంచుకో",
+    "startVoiceChat": "వాయిస్ మోడ్ ప్రారంభించు",
+    "stopVoiceChat": "వాయిస్ మోడ్ ముగించు",
+    "voiceNotSupported": "ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్‌కు మద్దతు లేదు. సెట్టింగ్‌లలో Sarvam కీని జోడించండి, లేదా Chrome, Edge లేదా Safari ఉపయోగించండి.",
+    "sendMessage": "సందేశం పంపు",
+    "removeAttachment": "జోడింపును తీసివేయి",
+    "dictate": "డిక్టేట్ (మాట నుండి వచనం)"
+  },
+  "chatList": {
+    "empty": "ఇంకా సంభాషణలు లేవు"
+  },
+  "plus": {
+    "files": "ఫైళ్లు లేదా ఫోటోలు జోడించు",
+    "filesHint": "PDF, Word, టెక్స్ట్ లేదా చిత్రాలు",
+    "camera": "ఫోటో తీయి",
+    "voiceMode": "వాయిస్ మోడ్",
+    "voiceModeHint": "Cindrix తో గట్టిగా మాట్లాడండి",
+    "handsFree": "హ్యాండ్స్-ఫ్రీ",
+    "handsFreeHint": "ప్రతి సమాధానం తర్వాత వింటూనే ఉంటుంది",
+    "quick": "త్వరిత ప్రశ్నలు"
+  }
+}

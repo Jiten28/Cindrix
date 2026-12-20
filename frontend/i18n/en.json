@@ -21,12 +21,12 @@
   "landing": {
     "title": "Ask by voice. Get grounded answers.",
     "subtitle": "Talk or type. Cindrix answers from its knowledge base, live data and your documents.",
-    "eyebrow": "Online · English and Hindi"
+    "eyebrow": "Online · Multilingual"
   },
   "chips": {
     "uploadDocOrImage": "Upload document or image",
     "voiceMode": "Start voice mode",
-    "weather": "Weather in Delhi",
+    "weather": "Weather near me",
     "crypto": "Bitcoin price",
     "summarize": "Summarize a document",
     "knowledge": "Ask the knowledge base",

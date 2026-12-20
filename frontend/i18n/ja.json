@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "新しいチャット",
+    "recent": "最近",
+    "analytics": "分析",
+    "settings": "設定",
+    "profile": "プロフィール",
+    "admin": "管理",
+    "toggleSidebar": "サイドバーの切り替え"
+  },
+  "topbar": {
+    "modelSelectTitle": "AIモデル",
+    "exportConversation": "会話をエクスポート",
+    "exportMarkdown": "Markdownでエクスポート",
+    "exportJson": "JSONでエクスポート",
+    "languageLabel": "言語",
+    "switchToLight": "ライトテーマに切り替え",
+    "switchToDark": "ダークテーマに切り替え",
+    "voiceMode": "音声モード"
+  },
+  "landing": {
+    "title": "声で質問。根拠のある答えを。",
+    "subtitle": "話しても入力してもOK。Cindrixはナレッジベース、ライブデータ、あなたのドキュメントから答えます。",
+    "eyebrow": "オンライン · 多言語対応"
+  },
+  "chips": {
+    "uploadDocOrImage": "ドキュメントや画像をアップロード",
+    "voiceMode": "音声モードを開始",
+    "weather": "近くの天気",
+    "crypto": "ビットコインの価格",
+    "summarize": "ドキュメントを要約",
+    "knowledge": "ナレッジベースに質問",
+    "code": "コードを書く"
+  },
+  "composer": {
+    "placeholder": "Cindrixに何でも質問",
+    "attach": "ファイルを添付するかショートカットを選択",
+    "startVoiceChat": "音声モードを開始",
+    "stopVoiceChat": "音声モードを終了",
+    "voiceNotSupported": "このブラウザでは音声入力に対応していません。設定でSarvamキーを追加するか、Chrome、Edge、Safariをご利用ください。",
+    "sendMessage": "メッセージを送信",
+    "removeAttachment": "添付を削除",
+    "dictate": "音声入力（音声をテキストに）"
+  },
+  "chatList": {
+    "empty": "まだ会話はありません"
+  },
+  "plus": {
+    "files": "ファイルや写真を追加",
+    "filesHint": "PDF、Word、テキスト、画像",
+    "camera": "写真を撮る",
+    "voiceMode": "音声モード",
+    "voiceModeHint": "Cindrixと声で話す",
+    "handsFree": "ハンズフリー",
+    "handsFreeHint": "返答のあとも聞き続けます",
+    "quick": "クイック質問"
+  }
+}

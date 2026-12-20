@@ -28,7 +28,7 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "location": {"type": "string", "description": (
                 "Place name in English, e.g. 'Hyderabad' or 'Paris, France'. Use 'CURRENT' when the user "
-                "means where they are (here, my area, outside, today without a place)."
+                "means where they are (here, near me, my city, my area, outside, today without a place)."
             )},
             "day": {"type": "string", "enum": ["now", "today", "tomorrow", "week"]},
         }, "required": ["location"]},

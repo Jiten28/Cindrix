@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "নতুন চ্যাট",
+    "recent": "সাম্প্রতিক",
+    "analytics": "অ্যানালিটিক্স",
+    "settings": "সেটিংস",
+    "profile": "প্রোফাইল",
+    "admin": "অ্যাডমিন",
+    "toggleSidebar": "সাইডবার দেখান/লুকান"
+  },
+  "topbar": {
+    "modelSelectTitle": "এআই মডেল",
+    "exportConversation": "কথোপকথন এক্সপোর্ট করুন",
+    "exportMarkdown": "Markdown হিসেবে এক্সপোর্ট",
+    "exportJson": "JSON হিসেবে এক্সপোর্ট",
+    "languageLabel": "ভাষা",
+    "switchToLight": "লাইট থিমে যান",
+    "switchToDark": "ডার্ক থিমে যান",
+    "voiceMode": "ভয়েস মোড"
+  },
+  "landing": {
+    "title": "কণ্ঠে প্রশ্ন করুন। নির্ভরযোগ্য উত্তর পান।",
+    "subtitle": "বলুন বা লিখুন। Cindrix তার জ্ঞানভান্ডার, লাইভ তথ্য ও আপনার ডকুমেন্ট থেকে উত্তর দেয়।",
+    "eyebrow": "অনলাইন · বহুভাষিক"
+  },
+  "chips": {
+    "uploadDocOrImage": "ডকুমেন্ট বা ছবি আপলোড করুন",
+    "voiceMode": "ভয়েস মোড শুরু করুন",
+    "weather": "আমার কাছের আবহাওয়া",
+    "crypto": "বিটকয়েনের দাম",
+    "summarize": "ডকুমেন্টের সারাংশ",
+    "knowledge": "জ্ঞানভান্ডারকে জিজ্ঞাসা করুন",
+    "code": "কোড লিখুন"
+  },
+  "composer": {
+    "placeholder": "Cindrix-কে যা খুশি জিজ্ঞাসা করুন",
+    "attach": "ফাইল যুক্ত করুন বা শর্টকাট বেছে নিন",
+    "startVoiceChat": "ভয়েস মোড শুরু করুন",
+    "stopVoiceChat": "ভয়েস মোড বন্ধ করুন",
+    "voiceNotSupported": "এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়। সেটিংসে Sarvam কী যোগ করুন, অথবা Chrome, Edge বা Safari ব্যবহার করুন।",
+    "sendMessage": "বার্তা পাঠান",
+    "removeAttachment": "সংযুক্তি সরান",
+    "dictate": "ডিক্টেট (কথা থেকে লেখা)"
+  },
+  "chatList": {
+    "empty": "এখনও কোনো কথোপকথন নেই"
+  },
+  "plus": {
+    "files": "ফাইল বা ছবি যোগ করুন",
+    "filesHint": "PDF, Word, টেক্সট বা ছবি",
+    "camera": "ছবি তুলুন",
+    "voiceMode": "ভয়েস মোড",
+    "voiceModeHint": "Cindrix-এর সাথে জোরে কথা বলুন",
+    "handsFree": "হ্যান্ডস-ফ্রি",
+    "handsFreeHint": "প্রতিটি উত্তরের পরেও শুনতে থাকে",
+    "quick": "দ্রুত প্রশ্ন"
+  }
+}

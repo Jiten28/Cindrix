@@ -1,0 +1,58 @@
+{
+  "sidebar": {
+    "newChat": "Neuer Chat",
+    "recent": "Zuletzt",
+    "analytics": "Analysen",
+    "settings": "Einstellungen",
+    "profile": "Profil",
+    "admin": "Admin",
+    "toggleSidebar": "Seitenleiste umschalten"
+  },
+  "topbar": {
+    "modelSelectTitle": "KI-Modell",
+    "exportConversation": "Unterhaltung exportieren",
+    "exportMarkdown": "Als Markdown exportieren",
+    "exportJson": "Als JSON exportieren",
+    "languageLabel": "Sprache",
+    "switchToLight": "Zum hellen Design wechseln",
+    "switchToDark": "Zum dunklen Design wechseln",
+    "voiceMode": "Sprachmodus"
+  },
+  "landing": {
+    "title": "Frag per Stimme. Erhalte fundierte Antworten.",
+    "subtitle": "Sprich oder tippe. Cindrix antwortet aus seiner Wissensbasis, Live-Daten und deinen Dokumenten.",
+    "eyebrow": "Online · Mehrsprachig"
+  },
+  "chips": {
+    "uploadDocOrImage": "Dokument oder Bild hochladen",
+    "voiceMode": "Sprachmodus starten",
+    "weather": "Wetter in meiner Nähe",
+    "crypto": "Bitcoin-Kurs",
+    "summarize": "Dokument zusammenfassen",
+    "knowledge": "Wissensbasis fragen",
+    "code": "Code schreiben"
+  },
+  "composer": {
+    "placeholder": "Frag Cindrix etwas",
+    "attach": "Datei anhängen oder Kurzbefehl wählen",
+    "startVoiceChat": "Sprachmodus starten",
+    "stopVoiceChat": "Sprachmodus beenden",
+    "voiceNotSupported": "Spracheingabe wird in diesem Browser nicht unterstützt. Füge in den Einstellungen einen Sarvam-Schlüssel hinzu oder nutze Chrome, Edge oder Safari.",
+    "sendMessage": "Nachricht senden",
+    "removeAttachment": "Anhang entfernen",
+    "dictate": "Diktieren (Sprache zu Text)"
+  },
+  "chatList": {
+    "empty": "Noch keine Unterhaltungen"
+  },
+  "plus": {
+    "files": "Dateien oder Fotos hinzufügen",
+    "filesHint": "PDF, Word, Text oder Bilder",
+    "camera": "Foto aufnehmen",
+    "voiceMode": "Sprachmodus",
+    "voiceModeHint": "Sprich laut mit Cindrix",
+    "handsFree": "Freihändig",
+    "handsFreeHint": "Hört nach jeder Antwort weiter zu",
+    "quick": "Schnellfragen"
+  }
+}
