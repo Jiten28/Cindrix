@@ -570,19 +570,15 @@ def test_call_generation_both_fail_clean_error_not_leaked():
     assert "couldn't reach either" in result
 
 
-def test_weather_gemini_fallback_does_not_leak_raw_error():
-    """call_gemini returns a truthy string even on error, so `txt or "Sorry..."`
-    used to let raw provider errors through as the weather answer."""
+def test_weather_failure_is_honest_not_guessed():
+    """When every weather service fails, the answer says so instead of letting a
+    model invent numbers or leaking a raw provider error."""
     from app.tools import weather
 
-    with patch("app.tools.weather.call_gemini_json", return_value=None):
-        with patch("app.ai.retry.call_groq", return_value="(Groq error: 503 UNAVAILABLE. down)"):
-            with patch("app.ai.retry.call_gemini", return_value="(Gemini error: 503 UNAVAILABLE. also down)"):
-                with patch("app.ai.retry.time.sleep"):
-                    result = weather.get_weather_gemini("Delhi")
-    assert "503" not in result
-    assert "UNAVAILABLE" not in result
-    assert "couldn't reach either" in result
+    with patch("app.tools.weather._get", return_value=None):
+        result = weather.get_weather("Delhi")
+    assert "couldn't reach the weather service" in result
+    assert "°C" not in result
 
 
 # --- model selector provider routing ---------------------------------------
@@ -689,49 +685,87 @@ def test_weather_detection_matches_city_first_and_hindi():
     assert _WEATHER_RE.search("what is the capital of France") is None
 
 
-def test_get_weather_open_meteo_formats_current_conditions():
+def test_fetch_weather_formats_current_and_forecast():
     from app.tools import weather
 
     class _Resp:
+        status_code = 200
+
         def __init__(self, payload):
             self._payload = payload
-
-        def raise_for_status(self):
-            pass
 
         def json(self):
             return self._payload
 
     geocode_payload = {"results": [{"latitude": 28.6, "longitude": 77.2, "name": "Delhi", "country": "India"}]}
-    forecast_payload = {"current": {
-        "temperature_2m": 31.4, "relative_humidity_2m": 55,
-        "wind_speed_10m": 12, "weather_code": 1,
-    }}
+    forecast_payload = {
+        "current": {"time": "2026-12-20T15:00", "temperature_2m": 31.4, "apparent_temperature": 33,
+                    "relative_humidity_2m": 55, "wind_speed_10m": 12, "weather_code": 1},
+        "daily": {"time": ["2026-12-20", "2026-12-21"], "weather_code": [1, 61],
+                  "temperature_2m_min": [18, 19], "temperature_2m_max": [31, 30],
+                  "precipitation_probability_max": [0, 70]},
+    }
     responses = [_Resp(geocode_payload), _Resp(forecast_payload)]
 
-    def fake_get(url, params=None, timeout=None):
-        return responses.pop(0)
-
-    with patch("app.tools.weather.requests.get", side_effect=fake_get):
-        result = weather.get_weather_open_meteo("Delhi")
+    with patch("app.tools.weather.requests.get", side_effect=lambda *a, **k: responses.pop(0)):
+        result = weather.fetch_weather("Delhi", day="tomorrow")
 
     assert result is not None
     assert "Delhi, India" in result
     assert "31.4" in result
     assert "mainly clear" in result  # WMO code 1
+    assert "Tomorrow (2026-12-21): light rain" in result
+    assert "chance of rain 70%" in result
 
 
-def test_get_weather_open_meteo_returns_none_when_city_not_found():
-    """A geocoding miss returns None so get_weather() falls back to the estimate."""
+def test_fetch_weather_uses_backup_when_open_meteo_fails():
     from app.tools import weather
 
-    class _Resp:
-        def raise_for_status(self):
-            pass
+    wttr_payload = {
+        "current_condition": [{"temp_C": "24", "FeelsLikeC": "25", "humidity": "60",
+                               "windspeedKmph": "9", "weatherDesc": [{"value": "Haze"}]}],
+        "nearest_area": [{"areaName": [{"value": "Pune"}], "region": [{"value": "Maharashtra"}],
+                          "country": [{"value": "India"}]}],
+        "weather": [{"date": "2026-12-20", "mintempC": "16", "maxtempC": "30",
+                     "hourly": [{"chanceofrain": "10"}]}],
+    }
 
-        def json(self):
-            return {"results": []}
+    def fake_get(url, params=None, attempts=2):
+        return wttr_payload if "wttr.in" in url else None
 
-    with patch("app.tools.weather.requests.get", return_value=_Resp()):
-        assert weather.get_weather_open_meteo("Nowhereville") is None
+    with patch("app.tools.weather._get", side_effect=fake_get):
+        result = weather.fetch_weather("Pune")
+    assert "Pune, Maharashtra, India" in result
+    assert "24°C" in result
+    assert "wttr.in" in result
 
+
+
+
+# --- tool planner: location handling ----------------------------------------
+
+def test_run_tools_asks_for_city_when_location_unknown():
+    from app.agents.router import _run_tools
+
+    calls = [{"name": "get_weather", "args": {"location": "CURRENT", "day": "today"}}]
+    assert _run_tools(calls, {}) is None
+
+
+def test_run_tools_uses_home_city_for_current_location():
+    from app.agents.router import _run_tools
+
+    calls = [{"name": "get_weather", "args": {"location": "CURRENT"}}]
+    with patch("app.agents.router.fetch_weather", return_value="Location: Hyderabad") as fw:
+        blocks = _run_tools(calls, {"home_city": "Hyderabad"})
+    fw.assert_called_once_with(place="Hyderabad", day="now")
+    assert "Hyderabad" in blocks[0]
+
+
+def test_client_context_keeps_only_valid_values():
+    from app.api.routes import _client_context
+
+    out = _client_context({"client": {"lat": "17.3851", "lon": 78.4867, "homeCity": " Pune ",
+                                       "timezone": "Asia/Kolkata"}})
+    assert out == {"lat": 17.385, "lon": 78.487, "home_city": "Pune", "timezone": "Asia/Kolkata"}
+    bad = _client_context({"client": {"lat": 500, "lon": "x", "timezone": "<script>"}})
+    assert bad == {}

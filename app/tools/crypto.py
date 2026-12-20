@@ -12,11 +12,22 @@ _ALIASES = {
     "sol": "solana",
     "ada": "cardano",
     "xrp": "ripple",
+    "bnb": "binancecoin",
+    "matic": "polygon-ecosystem-token",
+    "polygon": "polygon-ecosystem-token",
+    "usdt": "tether",
+    "usdc": "usd-coin",
+    "dot": "polkadot",
+    "ltc": "litecoin",
+    "shib": "shiba-inu",
+    "trx": "tron",
 }
 
 
 def get_crypto_price(coin: str, vs_currency: str = "usd") -> Optional[str]:
-    coin_id = _ALIASES.get(coin.strip().lower(), coin.strip().lower())
+    key = coin.strip().lower()
+    coin_id = _ALIASES.get(key, key.replace(" ", "-"))
+    vs_currency = (vs_currency or "usd").lower()
     try:
         url = "https://api.coingecko.com/api/v3/simple/price"
         params = {"ids": coin_id, "vs_currencies": vs_currency}

@@ -38,7 +38,7 @@ Web Speech API.
   Embeddings are Gemini `gemini-embedding-001` (3072-dim), asymmetric between
   document and query.
 - **Generation:** Groq (`openai/gpt-oss-120b`, primary) with automatic
-  fallback to Gemini if Groq's retry budget is exhausted, and a clean
+  fallback to Mistral (free plan) and then Gemini if Groq's retry budget is exhausted, and a clean
   user-facing error if both fail (`app/ai/retry.py`).
 - **Guardrails:** unsafe-input blocking, off-topic screening, and a
   calibrated three-band grounding decision — the system answers strictly from
@@ -59,8 +59,11 @@ Web Speech API.
 ## Features
 
 - Conversational memory across a session
-- Live weather lookup (Open-Meteo — keyless, no signup; Gemini estimate
-  fallback for places it can't geocode)
+- Smart tool use: a small planner model decides when a message needs live
+  weather, crypto prices or a web search — no fixed keywords, works in
+  English, Hindi and Hinglish, and handles follow-ups like "and tomorrow?"
+- Live weather with a forecast (Open-Meteo, wttr.in as backup — both keyless);
+  uses the home city or device location from Settings for "weather here"
 - Live crypto price lookup (CoinGecko)
 - Web and image search
 - Voice input and output, with regenerate and per-conversation history

@@ -13,6 +13,9 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # Free fallback model when Groq hits its daily limit (Mistral Experiment plan).
+      - key: MISTRAL_API_KEY
+        sync: false
       # Server-side speech-to-text. Without this the app falls back to the
       # browser Web Speech API, which only works in Chrome/Edge.
       - key: SARVAM_API_KEY

@@ -16,6 +16,14 @@ GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "").strip()
 # Not llama-3.3-70b-versatile — Groq deprecated it; gpt-oss-120b is the replacement.
 GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 
+# --- Mistral (free fallback when Groq hits its daily limit) -----------------
+MISTRAL_API_KEY: str = os.getenv("MISTRAL_API_KEY", "").strip()
+MISTRAL_MODEL: str = os.getenv("MISTRAL_MODEL", "mistral-small-latest").strip()
+
+# Small, fast model that decides which tools (weather, search, crypto) a message
+# needs. Groq limits are per model, so this doesn't eat the main model's quota.
+PLANNER_MODEL: str = os.getenv("PLANNER_MODEL", "openai/gpt-oss-20b").strip()
+
 GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-latest").strip()
 GEMINI_EMBEDDING_MODEL: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001").strip()
 
@@ -86,6 +94,7 @@ RAG_DECLINE_FLOOR: float = float(os.getenv("RAG_DECLINE_FLOOR", "0.70"))
 # first and the default; its id tracks GROQ_MODEL.
 AVAILABLE_MODELS = [
     {"id": GROQ_MODEL, "label": "Groq GPT-OSS 120B (recommended)", "provider": "groq"},
+    *([{"id": MISTRAL_MODEL, "label": "Mistral Small", "provider": "mistral"}] if MISTRAL_API_KEY else []),
     {"id": "gemini-flash-latest", "label": "Gemini Flash", "provider": "gemini"},
     {"id": "gemini-3.6-flash", "label": "Gemini 3.6 Flash", "provider": "gemini"},
     {"id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite (fastest)", "provider": "gemini"},
@@ -101,7 +110,7 @@ DEFAULT_MODEL_ID = AVAILABLE_MODELS[0]["id"]
 
 
 def model_provider(model_id: Optional[str]) -> str:
-    """Provider ('groq'/'gemini') for a selector model id; unknown/absent -> default (Groq)."""
+    """Provider ('groq'/'mistral'/'gemini') for a selector model id; unknown/absent -> default (Groq)."""
     entry = _MODELS_BY_ID.get(model_id)
     if entry:
         return entry["provider"]

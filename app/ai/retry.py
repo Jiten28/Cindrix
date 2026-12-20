@@ -6,6 +6,7 @@ from typing import Callable, Generator, Optional, Tuple
 
 from app.ai.gemini_client import call_gemini, stream_gemini
 from app.ai.groq_client import call_groq, stream_groq
+from app.ai.mistral_client import call_mistral, stream_mistral
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ def _looks_transient(text: str) -> bool:
 
 
 def _is_error_chunk(text: str) -> bool:
-    return text.startswith("(Gemini error:") or text.startswith("(Groq error:") or text.startswith("(error:")
+    return text.startswith(("(Gemini error:", "(Groq error:", "(Mistral error:", "(error:"))
 
 
 def _chain_first(first_chunk: str, rest: Generator[str, None, None]) -> Generator[str, None, None]:
@@ -133,39 +134,52 @@ def stream_with_fallback(
     yield _BOTH_PROVIDERS_FAILED_MESSAGE
 
 
+def stream_with_chain(providers) -> Generator[str, None, None]:
+    """Try each (label, make_stream) in order, each with its own retry budget."""
+    errors = []
+    for label, make in providers:
+        status, result = _attempt_with_retry(make, label)
+        if status == "ok":
+            logger.info("[retry] response served by %s", label)
+            yield from _yield_with_graceful_close(result, label)
+            return
+        errors.append(f"{label}: {result}")
+        logger.warning("[retry] %s failed, trying the next provider", label)
+    logger.error("[retry] all providers failed — %s", " | ".join(errors))
+    yield _BOTH_PROVIDERS_FAILED_MESSAGE
+
+
+def _provider_order(model: Optional[str]):
+    """Selected provider first, then the rest: Groq, Mistral, Gemini.
+    Mistral is skipped when no key is set."""
+    first = settings.model_provider(model)
+    order = ["groq", "mistral", "gemini"]
+    if not settings.MISTRAL_API_KEY:
+        order.remove("mistral")
+    if first in order:
+        order.remove(first)
+        order.insert(0, first)
+    return order
+
+
 def stream_generation(prompt: str, model: Optional[str] = None) -> Generator[str, None, None]:
-    """Streaming generation entry point. `model`'s provider (via
-    settings.model_provider()) sets the order: a Gemini selection runs
-    Gemini-primary/Groq-fallback, anything else Groq-primary/Gemini-fallback.
-    The other provider is always the fallback, so a selection changes the
-    order, not the resilience."""
+    """Streaming generation across Groq, Mistral and Gemini. The model the user
+    picked goes first; the others are fallbacks."""
     provider = settings.model_provider(model)
-    groq_model = model if provider == "groq" and model else settings.GROQ_MODEL
-
-    def make_groq_stream():
-        return stream_groq(prompt, model=groq_model)
-
-    def make_gemini_stream():
-        return stream_gemini(prompt, model=model)
-
-    if provider == "gemini":
-        yield from stream_with_fallback(make_gemini_stream, make_groq_stream, "Gemini", "Groq")
-    else:
-        yield from stream_with_fallback(make_groq_stream, make_gemini_stream, "Groq", "Gemini")
+    makers = {
+        "groq": lambda: stream_groq(prompt, model=model if provider == "groq" and model else settings.GROQ_MODEL),
+        "mistral": lambda: stream_mistral(prompt, model=model if provider == "mistral" and model else None),
+        "gemini": lambda: stream_gemini(prompt, model=model),
+    }
+    yield from stream_with_chain([(p.capitalize(), makers[p]) for p in _provider_order(model)])
 
 
 def call_generation(prompt: str, model: Optional[str] = None) -> str:
-    """Non-streaming equivalent of stream_generation(): returns one complete
-    string. Same provider routing."""
+    """Non-streaming equivalent of stream_generation()."""
     provider = settings.model_provider(model)
-    groq_model = model if provider == "groq" and model else settings.GROQ_MODEL
-
-    def make_groq_call():
-        yield call_groq(prompt, model=groq_model)
-
-    def make_gemini_call():
-        yield call_gemini(prompt, model=model)
-
-    if provider == "gemini":
-        return "".join(stream_with_fallback(make_gemini_call, make_groq_call, "Gemini", "Groq"))
-    return "".join(stream_with_fallback(make_groq_call, make_gemini_call, "Groq", "Gemini"))
+    makers = {
+        "groq": lambda: iter([call_groq(prompt, model=model if provider == "groq" and model else settings.GROQ_MODEL)]),
+        "mistral": lambda: iter([call_mistral(prompt, model=model if provider == "mistral" and model else None)]),
+        "gemini": lambda: iter([call_gemini(prompt, model=model)]),
+    }
+    return "".join(stream_with_chain([(p.capitalize(), makers[p]) for p in _provider_order(model)]))

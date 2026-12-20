@@ -309,6 +309,16 @@ ul { list-style: none; margin: 0; padding: 0; }
 [aria-checked="true"] > .switch { background: var(--accent); }
 [aria-checked="true"] > .switch::after { transform: translateX(14px); }
 
+.setting-toggle { border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; min-height: 56px; }
+.msg-inline-btn {
+  display: inline-flex; align-items: center; gap: 7px; margin-top: 10px;
+  min-height: 36px; padding: 0 14px; border-radius: var(--r-full);
+  border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-text);
+  font-size: 13.5px; font-weight: 500;
+}
+.msg-inline-btn .ico { width: 15px; height: 15px; }
+.msg-inline-btn:hover { background: rgba(var(--accent-rgb), .2); }
+
 .picker { position: relative; min-width: 0; }
 .picker-btn {
   display: inline-flex; align-items: center; gap: 6px;

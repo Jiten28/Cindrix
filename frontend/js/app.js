@@ -695,6 +695,101 @@
     root._shownChars = count;
   }
 
+  // ---------- location (home city + optional device location) ----------
+
+  const LOC_KEY = "cindrix-location";
+  let locPrefs = { homeCity: "", useLocation: false };
+  try { locPrefs = Object.assign(locPrefs, JSON.parse(localStorage.getItem(LOC_KEY)) || {}); } catch (err) { /* ignore */ }
+  let lastCoords = null;
+  const ASK_CITY_PREFIX = "Which city should I check?";
+
+  function saveLocPrefs() {
+    try { localStorage.setItem(LOC_KEY, JSON.stringify(locPrefs)); } catch (err) { /* private mode */ }
+  }
+
+  function requestDeviceLocation() {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) return resolve(null);
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          lastCoords = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
+          resolve(lastCoords);
+        },
+        () => resolve(null),
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 15 * 60 * 1000 }
+      );
+    });
+  }
+
+  async function clientContext() {
+    const ctx = { homeCity: locPrefs.homeCity || "" };
+    try { ctx.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (err) { /* ignore */ }
+    if (locPrefs.useLocation) {
+      if (!lastCoords || Date.now() - lastCoords.t > 15 * 60 * 1000) {
+        await Promise.race([requestDeviceLocation(), new Promise((r) => setTimeout(r, 2500))]);
+      }
+      if (lastCoords) { ctx.lat = lastCoords.lat; ctx.lon = lastCoords.lon; }
+    }
+    return ctx;
+  }
+
+  async function enableLocation() {
+    const coords = await requestDeviceLocation();
+    locPrefs.useLocation = !!coords;
+    saveLocPrefs();
+    syncLocationUI(coords ? "" : "Location was blocked. Allow it in your browser's site settings, or type a home city.");
+    return !!coords;
+  }
+
+  const homeCityInput = document.getElementById("homeCityInput");
+  const useLocationToggle = document.getElementById("useLocationToggle");
+  const useLocationHint = document.getElementById("useLocationHint");
+  const LOCATION_HINT = useLocationHint.textContent;
+
+  function syncLocationUI(error) {
+    homeCityInput.value = locPrefs.homeCity || "";
+    useLocationToggle.setAttribute("aria-checked", String(!!locPrefs.useLocation));
+    useLocationHint.textContent = error || LOCATION_HINT;
+    useLocationHint.style.color = error ? "var(--danger)" : "";
+  }
+  homeCityInput.addEventListener("change", () => {
+    locPrefs.homeCity = homeCityInput.value.trim();
+    saveLocPrefs();
+  });
+  useLocationToggle.addEventListener("click", async () => {
+    if (locPrefs.useLocation) {
+      locPrefs.useLocation = false;
+      lastCoords = null;
+      saveLocPrefs();
+      syncLocationUI();
+    } else {
+      useLocationHint.textContent = "Asking your browser…";
+      await enableLocation();
+    }
+  });
+  syncLocationUI();
+
+  // When Cindrix asks which city, offer a one-tap "Use my location" under the reply.
+  function offerLocationButton(group, bubble) {
+    if (!navigator.geolocation || group.querySelector(".msg-inline-btn")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "msg-inline-btn";
+    btn.innerHTML = `${icon("pin")}<span>Use my location</span>`;
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.lastElementChild.textContent = "Getting location…";
+      if (await enableLocation()) {
+        btn.remove();
+        regenerateInto(group, bubble, group.dataset.precedingUser);
+      } else {
+        btn.disabled = false;
+        btn.lastElementChild.textContent = "Location blocked — add a home city in Settings";
+      }
+    });
+    bubble.after(btn);
+  }
+
   // ---------- send flow ----------
   // viaVoice controls whether the reply gets spoken: true only when this
   // turn came from the mic, never for typed messages.
@@ -753,6 +848,7 @@
           // Tells the backend this turn is already in history: re-answer it
           // instead of appending the same user message a second time.
           regenerate,
+          client: await clientContext(),
         }),
       });
 
@@ -784,6 +880,7 @@
       }
       setAssistantContent(assistantBubble, full);
       refreshConversationList();
+      if (full.startsWith(ASK_CITY_PREFIX)) offerLocationButton(assistantBubble.parentElement, assistantBubble);
 
       if (viaVoice) {
         speak(full, () => {

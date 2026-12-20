@@ -1,10 +1,13 @@
 """Query routing: decide whether a message needs a tool (weather/crypto/search),
 an active attachment (RAG/vision), a knowledge-base lookup (MSMARCO-XI), or a plain
-conversational answer. Keyword-based classification."""
+conversational answer. A small planner model picks the tools (agents/planner.py);
+the keyword rules below are only the fallback when no planner model is reachable."""
 
 import logging
 import re
+from datetime import datetime
 from typing import Dict, Generator, List, Optional
+from zoneinfo import ZoneInfo
 
 from app.ai.embeddings import embed_query, top_k_chunks
 from app.ai.gemini_client import stream_gemini_vision
@@ -14,7 +17,8 @@ from app.memory.attachment_store import get_active
 from app.memory.conversation_store import recent_context
 from app.tools.crypto import get_crypto_price
 from app.tools.search import image_search, web_search
-from app.tools.weather import get_weather
+from app.tools.weather import fetch_weather, get_weather
+from app.agents.planner import plan_tools
 from app.rag import guardrails
 from app.rag.ingest import default_index_path
 from app.rag.vector_store import VectorStore
@@ -75,7 +79,8 @@ _CITY_FIRST_RE = re.compile(r"(.+?)\s+(?:weather|forecast|temperature)\b", re.IG
 # Filler words that can survive into a capture — stripped before geocoding.
 _CITY_NOISE_RE = re.compile(
     r"\b(weather|forecast|temperature|today|tonight|tomorrow|right now|now|"
-    r"currently|like|what'?s|whats|what|is|the|please|tell me|it|there|"
+    r"currently|like|what'?s|whats|what|is|the|please|tell me|it|there|how|how'?s|"
+    r"here|outside|my|city|area|in|aaj|kal|kaisa|hai|"
     r"going to be|gonna be|will|be)\b|मौसम|तापमान|क्या|है|बताओ|बताइए",
     re.IGNORECASE,
 )
@@ -153,12 +158,77 @@ def route_query(user_input: str, history: List[Dict]) -> str:
     return ""  # not a tool query — caller falls through to Gemini/search
 
 
+def _today(timezone: Optional[str]) -> str:
+    try:
+        now = datetime.now(ZoneInfo(timezone)) if timezone else datetime.now(ZoneInfo("Asia/Kolkata"))
+    except Exception:
+        now = datetime.now(ZoneInfo("UTC"))
+    return now.strftime("%A, %d %B %Y, %I:%M %p") + (f" ({timezone})" if timezone else "")
+
+
+def _where(client: Dict) -> str:
+    parts = []
+    if client.get("lat") is not None:
+        parts.append("The user's device location is shared, so use location 'CURRENT' for 'here' or 'today' without a place.")
+    if client.get("home_city"):
+        parts.append(f"The user's home city is {client['home_city']}.")
+    if not parts:
+        parts.append("The user's location is unknown.")
+    return " ".join(parts)
+
+
+_ASK_CITY = (
+    "Which city should I check? You can also add your home city or turn on "
+    "location in Settings, and I'll use it automatically next time."
+)
+
+
+def _run_tools(calls: List[Dict], client: Dict) -> Optional[List[str]]:
+    """Run the planned tools. Returns text blocks for the answer prompt, or
+    None when weather is needed but no location is known."""
+    blocks = []
+    for call in calls[:4]:
+        name, args = call["name"], call.get("args") or {}
+        if name == "get_weather":
+            place = (args.get("location") or "").strip()
+            day = args.get("day") or "now"
+            if not place or place.upper() in {"CURRENT", "HERE", "MY LOCATION"}:
+                if client.get("lat") is not None:
+                    report = fetch_weather(lat=client["lat"], lon=client["lon"], day=day)
+                    place = "the user's current location"
+                elif client.get("home_city"):
+                    place = client["home_city"]
+                    report = fetch_weather(place=place, day=day)
+                else:
+                    if len(calls) == 1:
+                        return None
+                    continue
+            else:
+                report = fetch_weather(place=place, day=day)
+            blocks.append(f"[Weather, asked for: {day}]\n" + (report or f"The weather lookup for {place} failed."))
+        elif name == "get_crypto_price":
+            coin = args.get("coin") or ""
+            result = get_crypto_price(coin, args.get("currency") or "usd")
+            blocks.append(f"[Crypto price]\n" + (result or f"The price lookup for {coin} failed."))
+        elif name == "web_search":
+            query = args.get("query") or ""
+            results = web_search(query)
+            if results:
+                body = "\n\n".join(f"{r['title']}\n{r['link']}\n{r['snippet']}" for r in results)
+            else:
+                body = "The web search returned nothing (or search isn't configured)."
+            blocks.append(f"[Web search: {query}]\n{body}")
+    return blocks
+
+
 def stream_route_query(
     user_input: str,
     user_id: str,
     conversation_id: str,
     model: Optional[str] = None,
     user_display_name: Optional[str] = None,
+    client: Optional[Dict] = None,
+    meta: Optional[Dict] = None,
 ) -> Generator[str, None, None]:
     """Streaming entry point for /api/chat. Tool answers are yielded as one
     chunk; model answers stream token by token.
@@ -170,14 +240,50 @@ def stream_route_query(
         yield guardrails.UNSAFE_DECLINE_MESSAGE
         return
 
-    tool_answer = route_query(user_input, [])
-    if tool_answer:
-        yield tool_answer
+    client = client or {}
+    meta = meta if meta is not None else {}
+    today = _today(client.get("timezone"))
+    persona = f"{_PERSONA} Today is {today}."
+    name_context = f" The user's name is {user_display_name}." if user_display_name else ""
+    context = recent_context(user_id, conversation_id)
+    planner_context = context.rsplit("\n", 1)[0] if context.endswith(user_input) else context
+
+    # Skip the planner call for plain greetings ("hi", "thanks") to save quota.
+    is_small_talk = len(user_input.split()) <= 4 and guardrails._GREETING_RE.match(user_input.strip())
+    if _IMAGE_RE.search(user_input):
+        plan = None
+    elif is_small_talk:
+        plan = []
+    else:
+        plan = plan_tools(user_input, planner_context, today, _where(client))
+
+    if plan:
+        meta["tool"] = "+".join(sorted({c["name"] for c in plan}))
+        blocks = _run_tools(plan, client)
+        if blocks is None:
+            yield _ASK_CITY
+            return
+        prompt = (
+            f"{persona}{name_context}\n\n"
+            f"Conversation so far:\n{context}\n\n"
+            f"Live data fetched just now:\n\n" + "\n\n".join(blocks) + "\n\n"
+            f"Answer the user's latest message using this live data. Be natural and brief. Reply in the "
+            f"same language and script the user wrote in (Hinglish in Roman letters stays Hinglish). "
+            f"Name the place for weather. If a lookup failed, say so plainly and never guess numbers. "
+            f"Add source links only for web search results: end with the 1–3 most useful ones as "
+            f"markdown links. Don't add links for weather or crypto.\n\n"
+            f"User: {user_input}\nCindrix:"
+        )
+        yield from stream_generation(prompt, model=model)
         return
 
-    name_context = f" The user's name is {user_display_name}." if user_display_name else ""
+    if plan is None:
+        tool_answer = route_query(user_input, [])
+        if tool_answer:
+            yield tool_answer
+            return
 
-    search_match = _SEARCH_RE.search(user_input.strip())
+    search_match = _SEARCH_RE.search(user_input.strip()) if plan is None else None
     if search_match:
         query = search_match.group(1)
         results = web_search(query)
@@ -188,7 +294,7 @@ def stream_route_query(
             f"{r['title']}\n{r['link']}\n{r['snippet']}" for r in results
         )
         prompt = (
-            f"{_PERSONA}{name_context} "
+            f"{persona}{name_context} "
             f"Use the following live web search results to answer the user's "
             f"question. Mention sources naturally where it helps, but keep it "
             f"conversational rather than a raw list.\n\n"
@@ -213,7 +319,7 @@ def stream_route_query(
             )
             context_block = "\n\n---\n\n".join(relevant_chunks)
             prompt = (
-                f"{_PERSONA}{name_context} "
+                f"{persona}{name_context} "
                 f"The user has uploaded a document called '{attachment['filename']}'. Use the "
                 f"following excerpts from it to answer their question. If the "
                 f"excerpts don't contain the answer, say so rather than guessing.\n\n"
@@ -252,7 +358,7 @@ def stream_route_query(
             if decision == guardrails.KB_ANSWER:
                 context_block = "\n\n---\n\n".join(text for text, _score, _meta in retrieved)
                 prompt = (
-                    f"{_PERSONA}{name_context} "
+                    f"{persona}{name_context} "
                     f"Use ONLY the following excerpts from the indexed knowledge base to "
                     f"answer the user's question. If the excerpts don't fully answer it, "
                     f"say what's missing rather than filling the gap with outside "
@@ -283,9 +389,8 @@ def stream_route_query(
                     "answering conversationally: %r", top_score, user_input[:80],
                 )
 
-    context = recent_context(user_id, conversation_id)
     prompt = (
-        f"{_PERSONA}{name_context}\n\n"
+        f"{persona}{name_context}\n\n"
         f"Conversation so far:\n{context}\n\n"
         f"User: {user_input}\nCindrix:"
     )

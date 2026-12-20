@@ -9,6 +9,7 @@ whichever conversation the next message creates."""
 import io
 import json
 import os
+import re
 import time
 import uuid
 
@@ -39,6 +40,29 @@ _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 _IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg",
                ".jpeg": "image/jpeg", ".webp": "image/webp"}
 _PENDING = "__pending__"
+
+
+_TZ_RE = re.compile(r"[A-Za-z_]+(?:/[A-Za-z0-9_+\-]+){0,2}")
+
+
+def _client_context(data: dict) -> dict:
+    """Location hints the browser sends with a message: device coordinates (only
+    when the user turned location on), a home city, and the time zone."""
+    c = data.get("client") or {}
+    out = {}
+    try:
+        lat, lon = float(c.get("lat")), float(c.get("lon"))
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            out["lat"], out["lon"] = round(lat, 3), round(lon, 3)
+    except (TypeError, ValueError):
+        pass
+    home = str(c.get("homeCity") or "").strip()[:80]
+    if home:
+        out["home_city"] = home
+    tz = str(c.get("timezone") or "")[:64]
+    if _TZ_RE.fullmatch(tz):
+        out["timezone"] = tz
+    return out
 
 
 def _attachment_key(user_id: str, conversation_id: str | None) -> str:
@@ -158,13 +182,15 @@ def chat():
     else:
         append_message(user_id, conversation_id, "user", user_input)
     attachment = get_active(_attachment_key(user_id, conversation_id))
-    tool_used = detect_tool(user_input, attachment)
+    meta = {"tool": detect_tool(user_input, attachment)}
+    client = _client_context(data)
     start_time = time.time()
 
     def generate():
         full_reply = []
         for chunk in stream_route_query(
-            user_input, user_id, conversation_id, model=model, user_display_name=user_display_name
+            user_input, user_id, conversation_id, model=model,
+            user_display_name=user_display_name, client=client, meta=meta,
         ):
             full_reply.append(chunk)
             yield chunk
@@ -172,7 +198,7 @@ def chat():
         append_message(user_id, conversation_id, "assistant", reply_text)
         latency_ms = int((time.time() - start_time) * 1000)
         events.log_chat_turn(user_id, conversation_id,
-                             tool_used, latency_ms, len(user_input))
+                             meta.get("tool", "general"), latency_ms, len(user_input))
 
     resp = Response(stream_with_context(generate()), mimetype="text/plain")
     resp.headers["X-Conversation-Id"] = conversation_id

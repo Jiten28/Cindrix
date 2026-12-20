@@ -71,6 +71,7 @@
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
   </defs>
 </svg>
@@ -380,6 +381,14 @@
           <label class="form-label">Language
             <select id="langSelect" class="form-input" data-i18n-title="topbar.languageLabel" title="Language"></select>
           </label>
+          <label class="form-label">Home city
+            <input type="text" id="homeCityInput" class="form-input" placeholder="e.g. Hyderabad" autocomplete="address-level2" maxlength="80" />
+          </label>
+          <button type="button" class="menu-item setting-toggle" role="switch" aria-checked="false" id="useLocationToggle">
+            <svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>
+            <span class="mi-text"><span>Use my location</span><small id="useLocationHint">So "weather here" works. Not saved on the server.</small></span>
+            <span class="switch" aria-hidden="true"></span>
+          </button>
         </section>
 
         <section class="settings-section">
