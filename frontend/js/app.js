@@ -787,7 +787,7 @@
 
       if (viaVoice) {
         speak(full, () => {
-          if (voiceChatActive && voiceModeOpen) window.CindrixVoice.startListening();
+          if (voiceChatActive && voiceModeOpen && voicePrefs.handsFree) window.CindrixVoice.startListening();
         });
       } else {
         activeSphere().setState("idle");
@@ -813,6 +813,7 @@
 
   composerForm.addEventListener("submit", (e) => {
     e.preventDefault();
+    dictation.cancel();
     sendMessage(composerInput.value, false);
   });
 
@@ -828,14 +829,25 @@
   const attachmentChipRemove = document.getElementById("attachmentChipRemove");
 
   function openAttachMenu() { attachMenu.hidden = false; }
-  function closeAttachMenu() { attachMenu.hidden = true; }
+  function closeAttachMenu() { attachMenu.hidden = true; attachBtn.setAttribute("aria-expanded", "false"); }
   function toggleAttachMenu() { attachMenu.hidden = !attachMenu.hidden; }
 
   attachMenu.querySelectorAll(".menu-item[data-prompt]").forEach((item) => {
     item.addEventListener("click", () => {
-      fillComposer(item.dataset.prompt);
       closeAttachMenu();
+      const prompt = item.dataset.prompt;
+      if (/[?.]$/.test(prompt)) sendMessage(prompt, false);
+      else fillComposer(prompt);
     });
+  });
+  const cameraInput = document.getElementById("cameraInput");
+  document.getElementById("attachMenuCamera").addEventListener("click", () => {
+    closeAttachMenu();
+    cameraInput.click();
+  });
+  document.getElementById("attachMenuVoice").addEventListener("click", () => {
+    closeAttachMenu();
+    openVoiceMode(attachBtn);
   });
 
   document.getElementById("attachMenuUpload").addEventListener("click", () => {
@@ -844,15 +856,12 @@
   });
 
   attachBtn.addEventListener("click", () => {
-    if (!conversationStarted) {
-      fileInput.click();
-      return;
-    }
     toggleAttachMenu();
+    attachBtn.setAttribute("aria-expanded", String(!attachMenu.hidden));
   });
 
   document.addEventListener("click", (e) => {
-    if (!attachMenu.hidden && !attachMenu.contains(e.target) && e.target !== attachBtn) {
+    if (!attachMenu.hidden && !attachMenu.contains(e.target) && !attachBtn.contains(e.target)) {
       closeAttachMenu();
     }
   });
@@ -878,6 +887,7 @@
     label.textContent = text;
     clearTimeout(label._flashTimer);
     label._flashTimer = setTimeout(() => {
+      label._flashTimer = null;
       label.textContent = label.dataset.default || "";
     }, ms);
   }
@@ -893,9 +903,9 @@
     attachmentChipLabel.textContent = "";
   }
 
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files[0];
-    fileInput.value = "";
+  async function handlePickedFile(input) {
+    const file = input.files[0];
+    input.value = "";
     if (!file) return;
 
     activeSphere().setState("thinking");
@@ -923,7 +933,9 @@
       flashStateMessage("Couldn't reach the server to upload that file", 3000);
       activeSphere().setState("idle");
     }
-  });
+  }
+  fileInput.addEventListener("change", () => handlePickedFile(fileInput));
+  document.getElementById("cameraInput").addEventListener("change", (e) => handlePickedFile(e.target));
 
   attachmentChipRemove.addEventListener("click", async () => {
     try {
@@ -947,7 +959,7 @@
     try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (err) { return {}; }
   }
   const voicePrefs = Object.assign(
-    { provider: "auto", piperEn: "", piperHi: "", sarvamSpeaker: "shubh", browserVoice: "", listenLang: "en-IN", captions: true },
+    { provider: "auto", piperEn: "", piperHi: "", sarvamSpeaker: "shubh", browserVoice: "", listenLang: "en-IN", captions: true, handsFree: true },
     readStoredJSON(VOICE_PREFS_KEY)
   );
   if (voicePrefs.provider === "browser") voicePrefs.provider = "device";
@@ -1452,7 +1464,6 @@
 
   function setVoiceChatUI(active) {
     voiceChatActive = active;
-    micBtn.classList.toggle("voice-chat-active", active);
   }
 
   // Browser speech recognition
@@ -1460,6 +1471,9 @@
     if (!SpeechRecognition) return { start() {}, stop() {}, finishNow() {} };
     let recognizer = null;
     let listening = false;
+    let gotFinal = false;
+    let lastError = "";
+    let empties = 0;
 
     function build() {
       recognizer = new SpeechRecognition();
@@ -1467,7 +1481,10 @@
       recognizer.interimResults = true;
       recognizer.onstart = () => {
         listening = true;
+        gotFinal = false;
+        lastError = "";
         activeSphere().setState("listening");
+        chime();
       };
       recognizer.onresult = (event) => {
         let interim = "";
@@ -1478,26 +1495,37 @@
         }
         if (interim) vmShowInterim(interim);
         if (final) {
+          gotFinal = true;
+          empties = 0;
           vmShowInterim("");
           sendMessage(final.trim(), true);
         }
       };
       recognizer.onerror = (event) => {
         listening = false;
-        if (event.error === "no-speech" || event.error === "aborted") {
-          activeSphere().setState("idle");
-          return;
-        }
+        lastError = event.error || "";
+        if (event.error === "no-speech" || event.error === "aborted") return;
         activeSphere().setState("idle");
         showMicError(event.error === "not-allowed" ? "microphone permission denied" : event.error || "unknown");
       };
       recognizer.onend = () => {
         listening = false;
+        const canRetry = !gotFinal && voiceChatActive && voiceModeOpen && voicePrefs.handsFree
+          && (lastError === "" || lastError === "no-speech");
+        if (canRetry) {
+          empties++;
+          if (empties < 4) {
+            setTimeout(() => { if (voiceChatActive && !listening && !generationInFlight) api.start(); }, 250);
+            return;
+          }
+          empties = 0;
+          flashStateMessage("Paused. Tap the orb to keep talking.", 4000);
+        }
         if (activeSphere().getState() === "listening") activeSphere().setState("idle");
       };
     }
 
-    return {
+    const api = {
       start() {
         if (listening) return;
         if (!recognizer) build();
@@ -1512,6 +1540,7 @@
         if (recognizer && listening) recognizer.stop();
       },
     };
+    return api;
   })();
 
   // Sarvam speech recognition (records audio, detects end of speech, posts it)
@@ -1588,6 +1617,7 @@
 
       recording = true;
       activeSphere().setState("listening");
+      chime();
       mediaRecorder.start();
       requestAnimationFrame(monitor);
       maxTimer = setTimeout(finishNow, MAX_RECORDING_MS);
@@ -1613,7 +1643,7 @@
         flashStateMessage("Didn't hear anything. Tap the orb to try again.", 3500);
         return;
       }
-      if (voiceChatActive) start();
+      if (voiceChatActive && voicePrefs.handsFree) start();
     }
 
     async function onStopped() {
@@ -1649,6 +1679,224 @@
     startListening() { if (voiceChatActive) stt().start(); },
     stopVoiceChat() { closeVoiceMode(); },
   };
+
+  // ---------- dictation: mic button turns speech into text in the message box ----------
+
+  const dictation = (function () {
+    let active = false;
+    let rec = null;
+    let base = "";
+    let finalText = "";
+    let recorder = null;
+    let stream = null;
+    let chunks = [];
+    let ctx = null;
+    let analyser = null;
+    let silenceTimer = null;
+    let maxTimer = null;
+    let heard = false;
+    let discard = false;
+
+    function join(a, b) {
+      if (!a) return b || "";
+      if (!b) return a;
+      return /\s$/.test(a) ? a + b : `${a} ${b}`;
+    }
+
+    function setUI(on, label) {
+      active = on;
+      micBtn.classList.toggle("listening", on);
+      micBtn.classList.remove("busy");
+      micBtn.setAttribute("aria-pressed", String(on));
+      composerInput.placeholder = label || (on
+        ? "Listening… tap the mic to stop"
+        : window.CindrixI18n.t("composer.placeholder", "Ask Cindrix anything"));
+    }
+
+    function startBrowser() {
+      rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = voicePrefs.listenLang;
+      base = composerInput.value.trim();
+      finalText = "";
+      rec.onresult = (e) => {
+        let interim = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) finalText = join(finalText, r[0].transcript.trim());
+          else interim += r[0].transcript;
+        }
+        composerInput.value = join(base, join(finalText, interim.trim()));
+        composerInput.scrollLeft = composerInput.scrollWidth;
+      };
+      rec.onerror = (e) => {
+        if (e.error === "no-speech" || e.error === "aborted") return;
+        showMicError(e.error === "not-allowed" ? "microphone permission denied" : e.error);
+      };
+      rec.onend = () => {
+        rec = null;
+        if (!discard) composerInput.value = join(base, finalText);
+        discard = false;
+        setUI(false);
+        composerInput.focus({ preventScroll: true });
+      };
+      try {
+        rec.start();
+        setUI(true);
+      } catch (err) {
+        rec = null;
+        setUI(false);
+      }
+    }
+
+    function teardown() {
+      clearTimeout(silenceTimer);
+      clearTimeout(maxTimer);
+      if (ctx) { ctx.close().catch(() => {}); ctx = null; }
+      analyser = null;
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    }
+
+    function watchSilence() {
+      if (!analyser || !recorder || recorder.state !== "recording") return;
+      const data = new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) { const n = (data[i] - 128) / 128; sum += n * n; }
+      const rms = Math.sqrt(sum / data.length);
+      micBtn.style.setProperty("--level", Math.min(1, rms * 10).toFixed(2));
+      if (rms > 0.02) {
+        heard = true;
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+      } else if (heard && !silenceTimer) {
+        silenceTimer = setTimeout(stop, 2200);
+      }
+      requestAnimationFrame(watchSilence);
+    }
+
+    async function startRecording() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch (err) {
+        showMicError("microphone permission denied");
+        return;
+      }
+      chunks = [];
+      heard = false;
+      discard = false;
+      const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+      recorder = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = transcribe;
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      recorder.start();
+      setUI(true);
+      requestAnimationFrame(watchSilence);
+      maxTimer = setTimeout(stop, 28000);
+    }
+
+    async function transcribe() {
+      teardown();
+      const rec = recorder;
+      recorder = null;
+      if (discard || !heard || !chunks.length) {
+        discard = false;
+        setUI(false);
+        return;
+      }
+      setUI(false, "Transcribing…");
+      micBtn.classList.add("busy");
+      const mime = chunks[0].type || (rec && rec.mimeType) || "audio/webm";
+      const form = new FormData();
+      form.append("audio", new Blob(chunks, { type: mime }), mime.includes("mp4") ? "dictation.mp4" : "dictation.webm");
+      try {
+        const res = await fetch("/api/stt", { method: "POST", body: form, headers: sarvamHeaders() });
+        const data = await res.json();
+        if (!res.ok || !data.ok) showMicError(data.error || "transcription failed");
+        else if (data.transcript) composerInput.value = join(composerInput.value.trim(), data.transcript.trim());
+      } catch (err) {
+        showMicError("couldn't reach the transcription service");
+      }
+      setUI(false);
+      composerInput.focus({ preventScroll: true });
+    }
+
+    function stop() {
+      if (rec) { try { rec.stop(); } catch (err) { /* ignore */ } }
+      if (recorder && recorder.state === "recording") recorder.stop();
+    }
+
+    // Stop without touching the message box (used when the message is sent).
+    function cancel() {
+      if (!active) return;
+      discard = true;
+      if (rec) { try { rec.abort(); } catch (err) { /* ignore */ } }
+      if (recorder && recorder.state === "recording") recorder.stop();
+      setUI(false);
+    }
+
+    function toggle() {
+      if (active) { stop(); return; }
+      if (micBtn.classList.contains("busy")) return;
+      if (useSarvamStt()) startRecording();
+      else if (SpeechRecognition) startBrowser();
+      else flashStateMessage(voiceNotSupportedMessage(), 4000);
+    }
+
+    return { toggle, stop, cancel, isActive: () => active };
+  })();
+
+  micBtn.addEventListener("click", dictation.toggle);
+
+  // ---------- hands-free ----------
+
+  const handsFreeMenuItem = document.getElementById("attachMenuHandsFree");
+  const vmHandsFreeBtn = document.getElementById("vmHandsFreeBtn");
+  function syncHandsFreeUI() {
+    handsFreeMenuItem.setAttribute("aria-checked", String(voicePrefs.handsFree));
+    vmHandsFreeBtn.setAttribute("aria-pressed", String(voicePrefs.handsFree));
+    vmHandsFreeBtn.classList.toggle("on", voicePrefs.handsFree);
+    vmHint.dataset.default = voicePrefs.handsFree
+      ? "Hands-free is on · tap the orb to interrupt · Esc to close"
+      : "Tap the orb each time you want to talk · Esc to close";
+    if (!vmHint._flashTimer) vmHint.textContent = vmHint.dataset.default;
+  }
+  function toggleHandsFree() {
+    voicePrefs.handsFree = !voicePrefs.handsFree;
+    saveVoicePrefs();
+    syncHandsFreeUI();
+    if (voiceModeOpen && voicePrefs.handsFree && voiceOrb.getState() === "idle" && !generationInFlight) stt().start();
+  }
+  handsFreeMenuItem.addEventListener("click", toggleHandsFree);
+  vmHandsFreeBtn.addEventListener("click", toggleHandsFree);
+
+  // A soft two-note chime when voice mode starts listening.
+  let chimeCtx = null;
+  function chime() {
+    if (!voiceModeOpen) return;
+    try {
+      if (!chimeCtx) chimeCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (chimeCtx.state === "suspended") chimeCtx.resume();
+      const now = chimeCtx.currentTime;
+      [660, 990].forEach((f, i) => {
+        const o = chimeCtx.createOscillator();
+        const g = chimeCtx.createGain();
+        o.frequency.value = f;
+        o.type = "sine";
+        g.gain.setValueAtTime(0, now + i * 0.09);
+        g.gain.linearRampToValueAtTime(0.05, now + i * 0.09 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.18);
+        o.connect(g).connect(chimeCtx.destination);
+        o.start(now + i * 0.09);
+        o.stop(now + i * 0.09 + 0.2);
+      });
+    } catch (err) { /* audio not available */ }
+  }
 
   fetch("/api/config")
     .then((res) => res.json())
@@ -1757,6 +2005,8 @@
       return;
     }
     unlockAudio();
+    dictation.cancel();
+    syncHandsFreeUI();
     lastFocusBeforeVoice = document.activeElement;
     voiceModeOpen = true;
     vmEngine.textContent = engineLabel();
@@ -1818,7 +2068,6 @@
     if (voiceModeOpen) closeVoiceMode();
     else openVoiceMode(e && e.currentTarget ? e.currentTarget : micBtn);
   }
-  micBtn.addEventListener("click", requestVoiceChatToggle);
   voiceModeBtn.addEventListener("click", requestVoiceChatToggle);
 
   loadVoiceCatalog();
@@ -1847,7 +2096,7 @@
   });
 
   document.addEventListener("click", (e) => {
-    if (!exportMenu.hidden && !exportMenu.contains(e.target) && e.target !== exportBtn) {
+    if (!exportMenu.hidden && !exportMenu.contains(e.target) && !exportBtn.contains(e.target)) {
       exportMenu.hidden = true;
     }
   });
@@ -1951,16 +2200,85 @@
         modelSelect.appendChild(opt);
       });
       currentModelId = models[0].id;
+      buildModelMenu(models);
       modelNameEl.textContent = models[0].label.replace(" (recommended)", "");
     } catch (err) {
       flashStateMessage("Couldn't load the model list — using the server default", 3000);
     }
   }
 
+  const modelPickerBtn = document.getElementById("modelPickerBtn");
+  const modelMenu = document.getElementById("modelMenu");
+
+  function cleanModelName(label) {
+    return label.replace(/\s*\((recommended|fastest)\)\s*/i, "");
+  }
+
+  function buildModelMenu(models) {
+    modelMenu.innerHTML = '<p class="menu-label">Model</p>';
+    models.forEach((m) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "menu-item model-item";
+      item.setAttribute("role", "option");
+      item.dataset.id = m.id;
+      const recommended = /recommended/i.test(m.label);
+      const note = /fastest/i.test(m.label) ? "Quickest replies"
+        : recommended ? "Best mix of speed and quality"
+        : m.provider === "gemini" ? "Google Gemini" : "Groq";
+      item.innerHTML = `<span class="mi-text"><span>${escapeHtml(cleanModelName(m.label))}${recommended ? ' <em class="mi-badge">Recommended</em>' : ""}</span><small>${escapeHtml(note)}</small></span>${icon("check")}`;
+      item.addEventListener("click", () => {
+        modelSelect.value = m.id;
+        modelSelect.dispatchEvent(new Event("change"));
+        closeModelMenu();
+        modelPickerBtn.focus({ preventScroll: true });
+      });
+      modelMenu.appendChild(item);
+    });
+    modelNameEl.textContent = cleanModelName(models[0].label);
+    syncModelMenu();
+  }
+  function syncModelMenu() {
+    modelMenu.querySelectorAll(".model-item").forEach((b) => {
+      const on = b.dataset.id === modelSelect.value;
+      b.classList.toggle("selected", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+  }
+  function closeModelMenu() {
+    modelMenu.hidden = true;
+    modelPickerBtn.setAttribute("aria-expanded", "false");
+  }
+  modelPickerBtn.addEventListener("click", () => {
+    const open = modelMenu.hidden;
+    modelMenu.hidden = !open;
+    modelPickerBtn.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const sel = modelMenu.querySelector(".selected") || modelMenu.querySelector(".model-item");
+      if (sel) sel.focus({ preventScroll: true });
+    }
+  });
+  modelMenu.addEventListener("keydown", (e) => {
+    const items = Array.from(modelMenu.querySelectorAll(".model-item"));
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+  });
+  document.addEventListener("click", (e) => {
+    if (!modelMenu.hidden && !modelMenu.contains(e.target) && !modelPickerBtn.contains(e.target)) closeModelMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!modelMenu.hidden) { closeModelMenu(); modelPickerBtn.focus(); }
+    if (!attachMenu.hidden) { closeAttachMenu(); attachBtn.focus(); }
+    if (!exportMenu.hidden) exportMenu.hidden = true;
+  });
+
   modelSelect.addEventListener("change", () => {
     currentModelId = modelSelect.value;
     const label = modelSelect.options[modelSelect.selectedIndex].textContent;
-    modelNameEl.textContent = label.replace(" (recommended)", "");
+    modelNameEl.textContent = cleanModelName(label);
+    syncModelMenu();
   });
 
   loadModels();
@@ -2386,32 +2704,6 @@
     document.addEventListener("mouseleave", () => {
       chars.forEach((c) => { c.style.transform = ""; c.style.color = ""; });
     });
-  })();
-
-  // ---------- magnetic buttons ----------
-
-  (function magnetic() {
-    if (reduceMotion || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    const items = [
-      { el: document.querySelector(".composer-send"), pull: 0.32, reach: 70 },
-      { el: document.getElementById("newChatBtn"), pull: 0.1, reach: 50 },
-    ].filter((i) => i.el);
-    let frame = 0, mx = 0, my = 0;
-    function update() {
-      frame = 0;
-      items.forEach(({ el, pull, reach }) => {
-        const r = el.getBoundingClientRect();
-        const dx = mx - (r.left + r.width / 2);
-        const dy = my - (r.top + r.height / 2);
-        const near = Math.max(Math.abs(dx) - r.width / 2, Math.abs(dy) - r.height / 2) < reach;
-        el.style.translate = near ? `${(dx * pull).toFixed(1)}px ${(dy * pull).toFixed(1)}px` : "";
-      });
-    }
-    window.addEventListener("mousemove", (e) => {
-      mx = e.clientX;
-      my = e.clientY;
-      if (!frame) frame = requestAnimationFrame(update);
-    }, { passive: true });
   })();
 
   // ---------- liquid glass refraction (Chromium desktop only) ----------

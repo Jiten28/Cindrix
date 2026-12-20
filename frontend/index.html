@@ -66,6 +66,11 @@
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
     <symbol id="i-cc" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
   </defs>
 </svg>
@@ -108,8 +113,14 @@
       <button class="icon-btn" id="sidebarToggle" aria-label="Toggle sidebar" data-i18n-aria-label="sidebar.toggleSidebar"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <div class="topbar-status">
         <span class="status-dot" aria-hidden="true"></span>
-        <select id="modelSelect" class="model-select" aria-label="AI model" title="AI model" data-i18n-title="topbar.modelSelectTitle"></select>
-        <span id="modelName" class="sr-only">Groq</span>
+        <div class="picker">
+          <button type="button" class="picker-btn" id="modelPickerBtn" aria-haspopup="listbox" aria-expanded="false" title="AI model" data-i18n-title="topbar.modelSelectTitle">
+            <span id="modelName">Groq</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="menu picker-menu" id="modelMenu" role="listbox" aria-label="AI model" hidden></div>
+        </div>
+        <select id="modelSelect" class="sr-only" tabindex="-1" aria-hidden="true"></select>
       </div>
       <div class="topbar-controls">
         <button class="icon-btn" id="voiceModeBtn" aria-label="Open voice mode" title="Voice mode" data-i18n-title="topbar.voiceMode" data-i18n-aria-label="topbar.voiceMode"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg></button>
@@ -155,20 +166,25 @@
         <button type="button" id="attachmentChipRemove" aria-label="Remove attachment" data-i18n-aria-label="composer.removeAttachment"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
 
-      <div class="menu attach-menu" id="attachMenu" hidden>
-        <button type="button" class="menu-item" id="attachMenuUpload"><svg class="ico" aria-hidden="true"><use href="#i-clip"/></svg><span data-i18n="chips.uploadDocOrImage">Upload document or image</span></button>
-        <div class="menu-divider"></div>
-        <button type="button" class="menu-item" data-prompt="What's the weather in Delhi right now?"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather in Delhi</span></button>
-        <button type="button" class="menu-item" data-prompt="What's the price of Bitcoin today?"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg><span data-i18n="chips.crypto">Bitcoin price</span></button>
-        <button type="button" class="menu-item" data-prompt="Ask the knowledge base: "><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="chips.knowledge">Ask the knowledge base</span></button>
-        <button type="button" class="menu-item" data-prompt="Write code for "><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg><span data-i18n="chips.code">Write code</span></button>
-      </div>
-
       <form class="composer glass" id="composerForm">
         <button type="button" class="icon-btn composer-attach" id="attachBtn" aria-label="Attach a file or pick a shortcut" title="Attach a file or pick a shortcut" data-i18n-aria-label="composer.attach" data-i18n-title="composer.attach"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
         <input type="file" id="fileInput" accept=".pdf,.txt,.docx,.png,.jpg,.jpeg,.webp" hidden />
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+        <div class="menu attach-menu" id="attachMenu" role="menu" hidden>
+          <button type="button" class="menu-item" role="menuitem" id="attachMenuUpload"><svg class="ico" aria-hidden="true"><use href="#i-clip"/></svg><span class="mi-text"><span data-i18n="plus.files">Add files or photos</span><small data-i18n="plus.filesHint">PDF, Word, text or images</small></span></button>
+          <button type="button" class="menu-item touch-only" role="menuitem" id="attachMenuCamera"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg><span class="mi-text"><span data-i18n="plus.camera">Take a photo</span></span></button>
+          <div class="menu-divider"></div>
+          <button type="button" class="menu-item" role="menuitem" id="attachMenuVoice"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span class="mi-text"><span data-i18n="plus.voiceMode">Voice mode</span><small data-i18n="plus.voiceModeHint">Talk with Cindrix out loud</small></span></button>
+          <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="true" id="attachMenuHandsFree"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg><span class="mi-text"><span data-i18n="plus.handsFree">Hands-free</span><small data-i18n="plus.handsFreeHint">Keeps listening after each reply</small></span><span class="switch" aria-hidden="true"></span></button>
+          <div class="menu-divider"></div>
+          <p class="menu-label" data-i18n="plus.quick">Quick asks</p>
+          <button type="button" class="menu-item" role="menuitem" data-prompt="What's the weather in Delhi right now?"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span data-i18n="chips.weather">Weather in Delhi</span></button>
+          <button type="button" class="menu-item" role="menuitem" data-prompt="What's the price of Bitcoin today?"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg><span data-i18n="chips.crypto">Bitcoin price</span></button>
+          <button type="button" class="menu-item" role="menuitem" data-prompt="Ask the knowledge base: "><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="chips.knowledge">Ask the knowledge base</span></button>
+          <button type="button" class="menu-item" role="menuitem" data-prompt="Write code for "><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg><span data-i18n="chips.code">Write code</span></button>
+        </div>
         <input type="text" id="composerInput" class="composer-input" placeholder="Ask Cindrix anything" data-i18n-placeholder="composer.placeholder" autocomplete="off" enterkeyhint="send" />
-        <button type="button" class="icon-btn composer-mic" id="micBtn" aria-label="Start voice mode" title="Start voice mode" data-i18n-aria-label="composer.startVoiceChat" data-i18n-title="composer.startVoiceChat"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg></button>
+        <button type="button" class="icon-btn composer-mic" id="micBtn" aria-label="Dictate" title="Dictate (speech to text)" aria-pressed="false" data-i18n-aria-label="composer.dictate" data-i18n-title="composer.dictate"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg></button>
         <button type="submit" class="composer-send" aria-label="Send message" data-i18n-aria-label="composer.sendMessage"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg></button>
       </form>
     </div>
@@ -187,6 +203,7 @@
     <div class="vm-top">
       <div class="vm-brand"><span class="brand-mark" aria-hidden="true"></span><span>CINDRIX</span><span class="vm-sep">/</span><span id="vmEngine">VOICE</span></div>
       <div class="vm-actions">
+        <button type="button" class="vm-pill" id="vmHandsFreeBtn" aria-pressed="true" title="Hands-free: keep listening after each reply"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg><span>Hands-free</span></button>
         <button type="button" class="icon-btn vm-round" id="vmCcBtn" aria-label="Captions" title="Captions" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-cc"/></svg></button>
         <button type="button" class="icon-btn vm-round vm-close" id="vmClose" aria-label="End voice mode" title="End voice mode (Esc)"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>

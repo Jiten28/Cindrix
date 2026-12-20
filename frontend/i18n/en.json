@@ -39,9 +39,20 @@
     "stopVoiceChat": "End voice mode",
     "voiceNotSupported": "Voice input isn't supported in this browser. Add a Sarvam key in Settings, or use Chrome, Edge or Safari.",
     "sendMessage": "Send message",
-    "removeAttachment": "Remove attachment"
+    "removeAttachment": "Remove attachment",
+    "dictate": "Dictate (speech to text)"
   },
   "chatList": {
     "empty": "No conversations yet"
+  },
+  "plus": {
+    "files": "Add files or photos",
+    "filesHint": "PDF, Word, text or images",
+    "camera": "Take a photo",
+    "voiceMode": "Voice mode",
+    "voiceModeHint": "Talk with Cindrix out loud",
+    "handsFree": "Hands-free",
+    "handsFreeHint": "Keeps listening after each reply",
+    "quick": "Quick asks"
   }
 }

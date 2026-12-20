@@ -39,9 +39,20 @@
     "stopVoiceChat": "वॉइस मोड बंद करें",
     "voiceNotSupported": "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। सेटिंग्स में Sarvam key जोड़ें, या Chrome, Edge या Safari इस्तेमाल करें।",
     "sendMessage": "संदेश भेजें",
-    "removeAttachment": "अटैचमेंट हटाएँ"
+    "removeAttachment": "अटैचमेंट हटाएँ",
+    "dictate": "बोलकर लिखें"
   },
   "chatList": {
     "empty": "अभी तक कोई बातचीत नहीं"
+  },
+  "plus": {
+    "files": "फ़ाइलें या फ़ोटो जोड़ें",
+    "filesHint": "PDF, Word, टेक्स्ट या तस्वीरें",
+    "camera": "फ़ोटो लें",
+    "voiceMode": "वॉइस मोड",
+    "voiceModeHint": "Cindrix से बोलकर बात करें",
+    "handsFree": "हैंड्स-फ़्री",
+    "handsFreeHint": "हर जवाब के बाद सुनता रहता है",
+    "quick": "झटपट सवाल"
   }
 }

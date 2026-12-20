@@ -39,9 +39,20 @@
     "stopVoiceChat": "Terminar modo voz",
     "voiceNotSupported": "Este navegador no admite entrada de voz. Añade una clave de Sarvam en Ajustes o usa Chrome, Edge o Safari.",
     "sendMessage": "Enviar mensaje",
-    "removeAttachment": "Quitar archivo adjunto"
+    "removeAttachment": "Quitar archivo adjunto",
+    "dictate": "Dictar (voz a texto)"
   },
   "chatList": {
     "empty": "Aún no hay conversaciones"
+  },
+  "plus": {
+    "files": "Añadir archivos o fotos",
+    "filesHint": "PDF, Word, texto o imágenes",
+    "camera": "Hacer una foto",
+    "voiceMode": "Modo voz",
+    "voiceModeHint": "Habla con Cindrix en voz alta",
+    "handsFree": "Manos libres",
+    "handsFreeHint": "Sigue escuchando tras cada respuesta",
+    "quick": "Preguntas rápidas"
   }
 }
