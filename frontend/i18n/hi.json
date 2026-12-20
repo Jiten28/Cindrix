@@ -2,11 +2,6 @@
   "sidebar": {
     "newChat": "नई चैट",
     "recent": "हाल की",
-    "explore": "एक्सप्लोर करें",
-    "documents": "दस्तावेज़",
-    "images": "छवियाँ",
-    "voice": "आवाज़",
-    "coding": "कोडिंग",
     "analytics": "एनालिटिक्स",
     "settings": "सेटिंग्स",
     "profile": "प्रोफ़ाइल",
@@ -15,32 +10,34 @@
   },
   "topbar": {
     "modelSelectTitle": "एआई मॉडल",
-    "voiceSelectTitle": "वॉइस चैट के दौरान बोले गए उत्तरों के लिए उपयोग की जाने वाली आवाज़",
     "exportConversation": "बातचीत निर्यात करें",
     "exportMarkdown": "मार्कडाउन के रूप में निर्यात करें",
     "exportJson": "JSON के रूप में निर्यात करें",
     "languageLabel": "भाषा",
     "switchToLight": "लाइट थीम पर स्विच करें",
-    "switchToDark": "डार्क थीम पर स्विच करें"
+    "switchToDark": "डार्क थीम पर स्विच करें",
+    "voiceMode": "वॉइस मोड"
   },
   "landing": {
-    "title": "बुद्धिमान। रचनात्मक। असीमित।",
-    "subtitle": "आज आप क्या जानना चाहेंगे?"
+    "title": "बोलकर पूछिए। भरोसेमंद जवाब पाइए।",
+    "subtitle": "बोलें या लिखें। Cindrix अपने ज्ञान-भंडार, लाइव डेटा और आपके दस्तावेज़ों से जवाब देता है।",
+    "eyebrow": "ऑनलाइन · हिंदी और अंग्रेज़ी"
   },
   "chips": {
-    "codeGeneration": "कोड जनरेशन",
-    "deepResearch": "गहन शोध",
-    "resumeReview": "रिज़्यूमे समीक्षा",
-    "travelPlanning": "यात्रा योजना",
-    "dataAnalysis": "डेटा विश्लेषण",
-    "uploadDocOrImage": "दस्तावेज़ या छवि अपलोड करें"
+    "uploadDocOrImage": "दस्तावेज़ या तस्वीर अपलोड करें",
+    "voiceMode": "वॉइस मोड शुरू करें",
+    "weather": "दिल्ली का मौसम",
+    "crypto": "बिटकॉइन की कीमत",
+    "summarize": "दस्तावेज़ का सारांश",
+    "knowledge": "ज्ञान-भंडार से पूछें",
+    "code": "कोड लिखें"
   },
   "composer": {
-    "placeholder": "Cindrix से कुछ भी पूछें...",
-    "attach": "फ़ाइल जोड़ें या त्वरित कार्रवाई का उपयोग करें",
-    "startVoiceChat": "वॉइस चैट शुरू करें",
-    "stopVoiceChat": "वॉइस चैट बंद करें",
-    "voiceNotSupported": "इस ब्राउज़र में वॉइस इनपुट समर्थित नहीं है — Chrome या Edge आज़माएँ",
+    "placeholder": "Cindrix से कुछ भी पूछें",
+    "attach": "फ़ाइल जोड़ें या शॉर्टकट चुनें",
+    "startVoiceChat": "वॉइस मोड शुरू करें",
+    "stopVoiceChat": "वॉइस मोड बंद करें",
+    "voiceNotSupported": "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। सेटिंग्स में Sarvam key जोड़ें, या Chrome, Edge या Safari इस्तेमाल करें।",
     "sendMessage": "संदेश भेजें",
     "removeAttachment": "अटैचमेंट हटाएँ"
   },

@@ -2,11 +2,6 @@
   "sidebar": {
     "newChat": "Nouvelle discussion",
     "recent": "Récents",
-    "explore": "Explorer",
-    "documents": "Documents",
-    "images": "Images",
-    "voice": "Voix",
-    "coding": "Code",
     "analytics": "Analytique",
     "settings": "Paramètres",
     "profile": "Profil",
@@ -15,32 +10,34 @@
   },
   "topbar": {
     "modelSelectTitle": "Modèle d'IA",
-    "voiceSelectTitle": "Voix utilisée pour les réponses parlées pendant le chat vocal",
     "exportConversation": "Exporter la conversation",
     "exportMarkdown": "Exporter en Markdown",
     "exportJson": "Exporter en JSON",
     "languageLabel": "Langue",
     "switchToLight": "Passer au thème clair",
-    "switchToDark": "Passer au thème sombre"
+    "switchToDark": "Passer au thème sombre",
+    "voiceMode": "Mode vocal"
   },
   "landing": {
-    "title": "Intelligent. Créatif. Illimité.",
-    "subtitle": "Que souhaitez-vous découvrir aujourd'hui ?"
+    "title": "Demandez à voix haute. Obtenez des réponses sourcées.",
+    "subtitle": "Parlez ou écrivez. Cindrix répond à partir de sa base de connaissances, de données en direct et de vos documents.",
+    "eyebrow": "En ligne · anglais et hindi"
   },
   "chips": {
-    "codeGeneration": "Génération de code",
-    "deepResearch": "Recherche approfondie",
-    "resumeReview": "Révision de CV",
-    "travelPlanning": "Planification de voyage",
-    "dataAnalysis": "Analyse de données",
-    "uploadDocOrImage": "Importer un document ou une image"
+    "uploadDocOrImage": "Importer un document ou une image",
+    "voiceMode": "Lancer le mode vocal",
+    "weather": "Météo à Delhi",
+    "crypto": "Cours du Bitcoin",
+    "summarize": "Résumer un document",
+    "knowledge": "Interroger la base de connaissances",
+    "code": "Écrire du code"
   },
   "composer": {
-    "placeholder": "Demandez ce que vous voulez à Cindrix...",
-    "attach": "Joindre un fichier ou utiliser une action rapide",
-    "startVoiceChat": "Démarrer le chat vocal",
-    "stopVoiceChat": "Arrêter le chat vocal",
-    "voiceNotSupported": "La saisie vocale n'est pas prise en charge par ce navigateur — essayez Chrome ou Edge",
+    "placeholder": "Demandez n’importe quoi à Cindrix",
+    "attach": "Joindre un fichier ou choisir un raccourci",
+    "startVoiceChat": "Lancer le mode vocal",
+    "stopVoiceChat": "Quitter le mode vocal",
+    "voiceNotSupported": "La saisie vocale n’est pas prise en charge par ce navigateur. Ajoutez une clé Sarvam dans les réglages, ou utilisez Chrome, Edge ou Safari.",
     "sendMessage": "Envoyer le message",
     "removeAttachment": "Supprimer la pièce jointe"
   },

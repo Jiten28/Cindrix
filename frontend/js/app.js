@@ -1,13 +1,57 @@
 (function () {
+  // ---------- icons ----------
+
+  function icon(name) {
+    return `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  }
+
+  // ---------- splash reveal ----------
+  // A circle with a wobbly edge that grows out of a point until it covers the
+  // screen. Used for the theme switch and for opening voice mode.
+
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function splashFrames(cx, cy, steps = 24, points = 140) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
+    const maxR = far * 1.3;
+    const seed = [Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28];
+    const frames = [];
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const r = maxR * Math.pow(t, 1.25);
+      const wobble = 0.16 * (1 - t * 0.5);
+      const pts = [];
+      for (let k = 0; k < points; k++) {
+        const a = (k / points) * Math.PI * 2;
+        const n = Math.sin(a * 3 + seed[0] + t * 5) * 0.5
+          + Math.sin(a * 5 + seed[1] - t * 4) * 0.32
+          + Math.sin(a * 11 + seed[2] + t * 7) * 0.18;
+        const rr = Math.max(0, r * (1 + n * wobble));
+        pts.push(`${(cx + Math.cos(a) * rr).toFixed(1)}px ${(cy + Math.sin(a) * rr).toFixed(1)}px`);
+      }
+      frames.push({ clipPath: `polygon(${pts.join(",")})` });
+    }
+    return frames;
+  }
+
+  function originOf(el) {
+    if (!el || !el.getBoundingClientRect) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function splashReveal(el, originEl, duration = 800, pseudoElement) {
+    if (reduceMotion || !el.animate) return null;
+    const { x, y } = originOf(originEl);
+    const opts = { duration, easing: "cubic-bezier(.4,.1,.3,1)" };
+    if (pseudoElement) opts.pseudoElement = pseudoElement;
+    return el.animate(splashFrames(x, y), opts);
+  }
+
   // ---------- theme (light/dark) ----------
-  // The actual data-theme attribute is already set (or left absent for the
-  // dark default) by the inline script in index.html's <head>, before this
-  // file ever loads, so there's no flash-of-wrong-theme here. This just
-  // wires the toggle button and keeps everything else in sync when it's
-  // pressed. See style.css's :root / [data-theme="light"] blocks for the
-  // actual color values (Design.md never documented light-mode hex values
-  // — checked docs + git history — so these are a new but Ember-Violet-
-  // consistent choice, not a rediscovery of an old one).
+
   const THEME_KEY = "cindrix-theme";
   const themeToggleBtn = document.getElementById("themeToggleBtn");
 
@@ -21,12 +65,9 @@
     const key = next === "light" ? "topbar.switchToLight" : "topbar.switchToDark";
     const fallback = next === "light" ? "Switch to light theme" : "Switch to dark theme";
     const label = window.CindrixI18n ? window.CindrixI18n.t(key, fallback) : fallback;
-    themeToggleBtn.textContent = theme === "light" ? "☀️" : "🌙";
+    themeToggleBtn.innerHTML = icon(theme === "light" ? "moon" : "sun");
     themeToggleBtn.setAttribute("aria-label", label);
     themeToggleBtn.title = label;
-    // Keep the i18n data attributes pointed at the *next* state's key too,
-    // so a language switch (i18n.js's applyTranslations) re-labels this
-    // button correctly without needing to know about theme state itself.
     themeToggleBtn.setAttribute("data-i18n-aria-label", key);
     themeToggleBtn.setAttribute("data-i18n-title", key);
   }
@@ -37,18 +78,41 @@
       try { localStorage.setItem(THEME_KEY, theme); } catch (err) { /* private mode etc. */ }
     }
     updateThemeToggleUI(theme);
-    // Lets particle-sphere.js / starfield.js re-read the (now-changed)
-    // --accent/--text/--star-rgb custom properties instead of staying
-    // pinned to whatever they cached at creation time — see those files'
-    // "cindrix:themechange" listeners.
+    const hl = document.getElementById("hljsTheme");
+    if (hl) hl.href = `https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github${theme === "light" ? "" : "-dark"}.min.css`;
     window.dispatchEvent(new CustomEvent("cindrix:themechange", { detail: { theme } }));
   }
 
   updateThemeToggleUI(currentTheme());
   if (themeToggleBtn) {
-    themeToggleBtn.addEventListener("click", () => {
-      setTheme(currentTheme() === "light" ? "dark" : "light", true);
-    });
+    themeToggleBtn.addEventListener("click", () => switchTheme(currentTheme() === "light" ? "dark" : "light", themeToggleBtn));
+  }
+
+  let themeSwitching = false;
+  function switchTheme(next, originEl) {
+    if (themeSwitching) return;
+    if (reduceMotion) { setTheme(next, true); return; }
+    themeSwitching = true;
+    const done = () => { themeSwitching = false; };
+    if (document.startViewTransition) {
+      const vt = document.startViewTransition(() => setTheme(next, true));
+      vt.ready.then(() => splashReveal(document.documentElement, originEl, 1200, "::view-transition-new(root)")).catch(() => {});
+      vt.finished.finally(done);
+      return;
+    }
+    // Browsers without view transitions: paint the new background in a
+    // splash layer, then swap the theme underneath and fade the layer out.
+    const layer = document.createElement("div");
+    layer.className = "theme-splash";
+    layer.style.background = next === "light" ? "#F6F4EF" : "#0E0D0B";
+    document.body.appendChild(layer);
+    const anim = splashReveal(layer, originEl, 1100);
+    const finish = () => {
+      setTheme(next, true);
+      const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
+      fade.onfinish = () => { layer.remove(); done(); };
+    };
+    if (anim) anim.onfinish = finish; else finish();
   }
 
   // Two independent orb instances — landing orb (in-flow, unchanged from
@@ -63,10 +127,14 @@
   chatSphere.setPaused(true);
 
   let conversationStarted = false;
+  let voiceModeOpen = false;
   function activeSphere() {
+    if (voiceModeOpen) return voiceOrb;
     return conversationStarted ? chatSphere : landingSphere;
   }
   function activeStateLabelEl() {
+    if (voiceModeOpen) return document.getElementById("vmHint");
+    if (conversationStarted && window.innerWidth < 1280) return null;
     return document.getElementById(conversationStarted ? "sphereStateChat" : "sphereState");
   }
 
@@ -390,7 +458,7 @@
         const del = document.createElement("button");
         del.type = "button";
         del.className = "chat-list-delete";
-        del.textContent = "×";
+        del.innerHTML = icon("trash");
         del.title = "Delete conversation";
         del.setAttribute("aria-label", `Delete conversation: ${conv.title}`);
         del.addEventListener("click", (e) => {
@@ -401,7 +469,15 @@
         });
         li.appendChild(del);
 
+        li.tabIndex = 0;
+        li.setAttribute("role", "button");
         li.addEventListener("click", () => loadConversationIntoView(conv.id));
+        li.addEventListener("keydown", (e) => {
+          if ((e.key === "Enter" || e.key === " ") && e.target === li) {
+            e.preventDefault();
+            loadConversationIntoView(conv.id);
+          }
+        });
         chatList.appendChild(li);
       });
       renderSidebarActive();
@@ -487,13 +563,26 @@
 
   // ---------- quick-action prompts (landing chips + attach menu items) ----------
 
-  function fillComposer(promptLabel) {
-    composerInput.value = promptLabel + ": ";
+  function fillComposer(prompt) {
+    composerInput.value = prompt;
     composerInput.focus();
+    const end = composerInput.value.length;
+    try { composerInput.setSelectionRange(end, end); } catch (err) { /* ignore */ }
   }
 
+  document.querySelectorAll(".chip[data-action]").forEach((chip) => {
+    chip.addEventListener("click", (e) => {
+      if (chip.dataset.action === "upload") fileInput.click();
+      else if (chip.dataset.action === "voice") openVoiceMode(e.currentTarget);
+    });
+  });
+
   document.querySelectorAll(".chip[data-prompt]").forEach((chip) => {
-    chip.addEventListener("click", () => fillComposer(chip.dataset.prompt));
+    chip.addEventListener("click", () => {
+      const prompt = chip.dataset.prompt;
+      if (/[?.]$/.test(prompt)) sendMessage(prompt, false);
+      else fillComposer(prompt);
+    });
   });
 
   // ---------- messages ----------
@@ -514,14 +603,15 @@
       copyBtn.type = "button";
       copyBtn.className = "msg-action-btn";
       copyBtn.title = "Copy response";
-      copyBtn.textContent = "⧉";
+      copyBtn.setAttribute("aria-label", "Copy response");
+      copyBtn.innerHTML = icon("copy");
       copyBtn.addEventListener("click", () => {
         navigator.clipboard.writeText(bubble.dataset.raw || "").then(() => {
           copyBtn.classList.add("copied");
-          copyBtn.textContent = "✓";
+          copyBtn.innerHTML = icon("check");
           setTimeout(() => {
             copyBtn.classList.remove("copied");
-            copyBtn.textContent = "⧉";
+            copyBtn.innerHTML = icon("copy");
           }, 1400);
         });
       });
@@ -531,7 +621,8 @@
       regenBtn.type = "button";
       regenBtn.className = "msg-action-btn";
       regenBtn.title = "Regenerate response";
-      regenBtn.textContent = "↻";
+      regenBtn.setAttribute("aria-label", "Regenerate response");
+      regenBtn.innerHTML = icon("redo");
       regenBtn.addEventListener("click", () => {
         const precedingUser = group.dataset.precedingUser;
         if (precedingUser) regenerateInto(group, bubble, precedingUser);
@@ -542,7 +633,8 @@
       editBtn.type = "button";
       editBtn.className = "msg-action-btn";
       editBtn.title = "Edit message";
-      editBtn.textContent = "✎";
+      editBtn.setAttribute("aria-label", "Edit message");
+      editBtn.innerHTML = icon("pencil");
       editBtn.addEventListener("click", () => {
         // Simplification: edit refills the composer rather than truncating
         // and replaying conversation history (the backend has no message
@@ -601,6 +693,7 @@
     }
     lastUserText = text;
 
+    if (viaVoice) vmOnUser(text);
     const { bubble: userBubble } = buildMessageGroup("user");
     userBubble.textContent = text;
     userBubble.dataset.raw = text;
@@ -616,6 +709,7 @@
 
   async function streamInto(assistantBubble, userText, viaVoice, regenerate = false) {
     setGenerating(true);
+    if (viaVoice) vmOnAssistantStart();
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -635,7 +729,6 @@
         activeSphere().setState("idle");
         // Otherwise the mic button keeps showing an active voice session that
         // has no loop left to continue it.
-        if (voiceChatActive) setVoiceChatUI(false);
         return;
       }
 
@@ -654,14 +747,15 @@
         // audio plays, via speak() below, after the full reply is in.
         full += decoder.decode(value, { stream: true });
         setAssistantContent(assistantBubble, full, { pending: true });
-        window.scrollTo({ top: document.body.scrollHeight, behavior: "auto" });
+        if (viaVoice) vmOnAssistantUpdate(full);
+        if (!voiceModeOpen) window.scrollTo({ top: document.body.scrollHeight, behavior: "auto" });
       }
       setAssistantContent(assistantBubble, full);
       refreshConversationList();
 
       if (viaVoice) {
         speak(full, () => {
-          if (voiceChatActive) window.CindrixVoice.startListening();
+          if (voiceChatActive && voiceModeOpen) window.CindrixVoice.startListening();
         });
       } else {
         activeSphere().setState("idle");
@@ -687,7 +781,6 @@
 
   composerForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (voiceChatActive) window.CindrixVoice.stopVoiceChat();
     sendMessage(composerInput.value, false);
   });
 
@@ -706,7 +799,7 @@
   function closeAttachMenu() { attachMenu.hidden = true; }
   function toggleAttachMenu() { attachMenu.hidden = !attachMenu.hidden; }
 
-  attachMenu.querySelectorAll(".attach-menu-item[data-prompt]").forEach((item) => {
+  attachMenu.querySelectorAll(".menu-item[data-prompt]").forEach((item) => {
     item.addEventListener("click", () => {
       fillComposer(item.dataset.prompt);
       closeAttachMenu();
@@ -732,18 +825,34 @@
     }
   });
 
+  let toastTimer = null;
   function flashStateMessage(text, ms = 2500) {
     const label = activeStateLabelEl();
-    if (!label) return;
+    if (!label) {
+      let toast = document.getElementById("toast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "toast";
+        toast.className = "toast";
+        toast.setAttribute("role", "status");
+        document.body.appendChild(toast);
+      }
+      toast.textContent = text;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
+      return;
+    }
     label.textContent = text;
-    setTimeout(() => {
-      label.textContent = "";
+    clearTimeout(label._flashTimer);
+    label._flashTimer = setTimeout(() => {
+      label.textContent = label.dataset.default || "";
     }, ms);
   }
 
   function showAttachmentChip(kind, filename) {
-    const icon = kind === "image" ? "🖼️" : "📄";
-    attachmentChipLabel.textContent = `${icon} ${filename}`;
+    attachmentChip.querySelector("use").setAttribute("href", kind === "image" ? "#i-image" : "#i-file");
+    attachmentChipLabel.textContent = filename;
     attachmentChip.hidden = false;
   }
 
@@ -797,75 +906,153 @@
     hideAttachmentChip();
   });
 
-  // ---------- voice selector ("other audio options") ----------
+  // ---------- voice: preferences ----------
 
-  const voiceSelect = document.getElementById("voiceSelect");
-  let availableVoices = [];
+  const VOICE_PREFS_KEY = "cindrix-voice";
+  const SARVAM_KEY_STORE = "cindrix-sarvam-key";
 
-  // Microsoft's Edge-only "Natural"/"Online" neural voices sound far better
-  // than the default robotic ones and are exposed via getVoices() only in
-  // Edge (not reliably in Chrome/Firefox). Preferred when present; if none
-  // are found (e.g. testing in Chrome/Safari/Firefox), this just falls back
-  // to whatever the browser offers — never hard-requires Edge.
-  function pickPreferredVoiceName(voices) {
-    const pageLang = (document.documentElement.lang || navigator.language || "en").slice(0, 2);
-    const neural = voices.filter((v) => /natural|online/i.test(v.name));
-    const neuralInLang = neural.filter((v) => v.lang.startsWith(pageLang));
-    const pick = neuralInLang[0] || neural[0];
-    return pick ? pick.name : null;
+  function readStoredJSON(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (err) { return {}; }
+  }
+  const voicePrefs = Object.assign(
+    { provider: "piper", piperEn: "", piperHi: "", sarvamSpeaker: "shubh", browserVoice: "", listenLang: "en-IN" },
+    readStoredJSON(VOICE_PREFS_KEY)
+  );
+  function saveVoicePrefs() {
+    try { localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(voicePrefs)); } catch (err) { /* private mode */ }
+  }
+  function getSarvamKey() {
+    try { return localStorage.getItem(SARVAM_KEY_STORE) || ""; } catch (err) { return ""; }
+  }
+  function setSarvamKey(value) {
+    try {
+      if (value) localStorage.setItem(SARVAM_KEY_STORE, value);
+      else localStorage.removeItem(SARVAM_KEY_STORE);
+    } catch (err) { /* private mode */ }
+  }
+  function sarvamHeaders() {
+    const key = getSarvamKey();
+    return key ? { "X-Sarvam-Key": key } : {};
   }
 
-  let userPickedVoice = false;
-  voiceSelect.addEventListener("change", () => {
-    userPickedVoice = true;
-    persistDefaultVoice(voiceSelect.value);
+  const ttsProviderSelect = document.getElementById("ttsProviderSelect");
+  const piperEnSelect = document.getElementById("piperEnSelect");
+  const piperHiSelect = document.getElementById("piperHiSelect");
+  const sarvamSpeakerSelect = document.getElementById("sarvamSpeakerSelect");
+  const voiceSelect = document.getElementById("voiceSelect");
+  const listenLangSelect = document.getElementById("listenLangSelect");
+  const voicePreviewBtn = document.getElementById("voicePreviewBtn");
+  const sarvamKeyInput = document.getElementById("sarvamKeyInput");
+  const sarvamKeySave = document.getElementById("sarvamKeySave");
+  const sarvamKeyRemove = document.getElementById("sarvamKeyRemove");
+  const sarvamKeyStatus = document.getElementById("sarvamKeyStatus");
+  const SARVAM_KEY_HELP = sarvamKeyStatus.textContent;
+
+  function fillSelect(select, items, value) {
+    select.innerHTML = "";
+    items.forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    });
+    if (value && items.some((i) => i.id === value)) select.value = value;
+  }
+
+  async function loadVoiceCatalog() {
+    try {
+      const res = await fetch("/api/voices");
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      fillSelect(piperEnSelect, data.piper.filter((v) => v.lang === "en"), voicePrefs.piperEn || data.piperDefaults.en);
+      fillSelect(piperHiSelect, data.piper.filter((v) => v.lang === "hi"), voicePrefs.piperHi || data.piperDefaults.hi);
+      fillSelect(sarvamSpeakerSelect, data.sarvam, voicePrefs.sarvamSpeaker);
+      voicePrefs.piperEn = piperEnSelect.value;
+      voicePrefs.piperHi = piperHiSelect.value;
+      voicePrefs.sarvamSpeaker = sarvamSpeakerSelect.value;
+    } catch (err) {
+      // Server voices unavailable: fall back to the browser's own voices.
+      if (voicePrefs.provider === "piper") voicePrefs.provider = "browser";
+    }
+    syncVoiceSettingsUI();
+  }
+
+  function syncVoiceSettingsUI() {
+    ttsProviderSelect.value = voicePrefs.provider;
+    listenLangSelect.value = voicePrefs.listenLang;
+    document.querySelectorAll("[data-engine]").forEach((el) => {
+      el.hidden = el.dataset.engine !== voicePrefs.provider;
+    });
+    const key = getSarvamKey();
+    sarvamKeyRemove.hidden = !key;
+    sarvamKeyInput.value = "";
+    sarvamKeyInput.placeholder = key ? `Saved key ending in ${key.slice(-4)}` : "Paste your key";
+    sarvamKeyStatus.className = "ts-muted";
+    if (voicePrefs.provider === "sarvam" && !key) {
+      sarvamKeyStatus.textContent = "Sarvam voices need a key. Paste yours above, or switch to Piper.";
+      sarvamKeyStatus.className = "ts-muted err";
+    } else if (key) {
+      sarvamKeyStatus.textContent = "Key saved in this browser. Voice input now uses Sarvam speech recognition.";
+      sarvamKeyStatus.className = "ts-muted ok";
+    } else {
+      sarvamKeyStatus.textContent = SARVAM_KEY_HELP;
+    }
+  }
+
+  ttsProviderSelect.addEventListener("change", () => {
+    voicePrefs.provider = ttsProviderSelect.value;
+    saveVoicePrefs();
+    syncVoiceSettingsUI();
+  });
+  piperEnSelect.addEventListener("change", () => { voicePrefs.piperEn = piperEnSelect.value; saveVoicePrefs(); });
+  piperHiSelect.addEventListener("change", () => { voicePrefs.piperHi = piperHiSelect.value; saveVoicePrefs(); });
+  sarvamSpeakerSelect.addEventListener("change", () => { voicePrefs.sarvamSpeaker = sarvamSpeakerSelect.value; saveVoicePrefs(); });
+  voiceSelect.addEventListener("change", () => { voicePrefs.browserVoice = voiceSelect.value; saveVoicePrefs(); });
+  listenLangSelect.addEventListener("change", () => { voicePrefs.listenLang = listenLangSelect.value; saveVoicePrefs(); });
+
+  sarvamKeySave.addEventListener("click", () => {
+    const value = sarvamKeyInput.value.trim();
+    if (!value) {
+      sarvamKeyStatus.textContent = "Paste a key first.";
+      sarvamKeyStatus.className = "ts-muted err";
+      return;
+    }
+    setSarvamKey(value);
+    syncVoiceSettingsUI();
+  });
+  sarvamKeyRemove.addEventListener("click", () => {
+    setSarvamKey("");
+    if (voicePrefs.provider === "sarvam") { voicePrefs.provider = "piper"; saveVoicePrefs(); }
+    syncVoiceSettingsUI();
   });
 
-  function persistDefaultVoice(voiceName) {
-    // Only logged-in users have a stored profile to save this to; guests keep
-    // their choice for the session only. Best-effort — a failed save just
-    // means the preference won't survive to the next session.
-    if (!currentUser || !voiceName) return;
-    currentUser.default_voice = voiceName;
-    fetch("/api/auth/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ default_voice: voiceName }),
-    }).catch(() => {});
-  }
+  voicePreviewBtn.addEventListener("click", () => {
+    unlockAudio();
+    const hindi = voicePrefs.listenLang === "hi-IN";
+    speak(hindi ? "नमस्ते, मैं सिंड्रिक्स हूँ। मैं आपकी क्या मदद कर सकता हूँ?" : "Hello, I'm Cindrix. All systems are online. How can I help?");
+  });
+
+  // ---------- voice: browser voices (fallback engine) ----------
+
+  let availableVoices = [];
 
   function loadVoices() {
-    const previousSelection = voiceSelect.value;
     availableVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
     if (!availableVoices.length) return;
+    const usable = availableVoices.filter((v) => /^(en|hi)/i.test(v.lang));
     voiceSelect.innerHTML = "";
-    const english = availableVoices.filter((v) => v.lang.startsWith("en"));
-    (english.length ? english : availableVoices).forEach((v) => {
+    (usable.length ? usable : availableVoices).forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v.name;
       opt.textContent = `${v.name} (${v.lang})`;
       voiceSelect.appendChild(opt);
     });
-
-    const isAvailable = (name) => !!name && Array.from(voiceSelect.options).some((o) => o.value === name);
-    const savedDefault = currentUser && currentUser.default_voice;
-
-    if (!userPickedVoice && isAvailable(savedDefault)) {
-      // A logged-in user's saved default wins over both the restore-previous
-      // logic and the neural-voice heuristic — but only until they override it
-      // this session (userPickedVoice), so a manual change is never undone.
-      voiceSelect.value = savedDefault;
-    } else if (isAvailable(previousSelection)) {
-      // The browser can fire onvoiceschanged more than once, which used to
-      // silently reset the selection back to the first option every time —
-      // that's the "keeps switching back to the default voice" bug. Restore
-      // whatever was previously selected if it's still in the list.
-      voiceSelect.value = previousSelection;
-    } else if (!userPickedVoice) {
-      // No saved default and nothing to restore — default to a Natural/Online
-      // neural voice if one exists, otherwise leave the browser's own default.
-      const preferred = pickPreferredVoiceName(availableVoices);
-      if (preferred) voiceSelect.value = preferred;
+    const has = (name) => !!name && availableVoices.some((v) => v.name === name);
+    if (has(voicePrefs.browserVoice)) {
+      voiceSelect.value = voicePrefs.browserVoice;
+    } else {
+      const neural = availableVoices.find((v) => /natural|online|premium|enhanced/i.test(v.name) && v.lang.startsWith("en"));
+      if (neural) voiceSelect.value = neural.name;
     }
   }
   if ("speechSynthesis" in window) {
@@ -873,228 +1060,260 @@
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }
 
-  // ---------- voice output (browser TTS) ----------
+  // ---------- voice output ----------
 
-  // An English voice can't pronounce Devanagari: the Web Speech engine drops
-  // every glyph it can't map and speaks only what's left, so a Hindi answer
-  // comes out as just its digits. Detect a predominantly-Hindi reply so speak()
-  // can switch to a Hindi voice. Compares Devanagari vs. Latin letter counts so
-  // a stray Latin token (a number, "NH", "CPA") doesn't flip an English answer.
+  const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  const ttsAudio = new Audio();
+  ttsAudio.preload = "auto";
+  ttsAudio.setAttribute("playsinline", "");
+  let speakToken = 0;
+  let audioUnlocked = false;
+
+  // Safari and mobile browsers only allow audio started from a tap. Playing a
+  // silent clip during the tap that opens voice mode lets later replies play.
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+      ttsAudio.src = SILENT_WAV;
+      ttsAudio.play().catch(() => {});
+    } catch (err) { /* ignore */ }
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (err) { /* ignore */ }
+    }
+  }
+
   function isPredominantlyDevanagari(text) {
     const deva = (text.match(/[ऀ-ॿ]/g) || []).length;
     if (!deva) return false;
-    const latin = (text.match(/[A-Za-z]/g) || []).length;
-    return deva >= latin;
-  }
-
-  function speak(text, onDone) {
-    if (!("speechSynthesis" in window) || !text) {
-      activeSphere().setState("idle");
-      if (onDone) onDone();
-      return;
-    }
-    activeSphere().setState("speaking");
-    const utter = new SpeechSynthesisUtterance(stripMarkdownForSpeech(text));
-    if (isPredominantlyDevanagari(text)) {
-      // The voice dropdown only lists English voices, so honoring the selection
-      // here would read a Hindi answer as just its numbers. Force a Hindi voice
-      // (Chrome/Edge ship an online one) and tag the utterance hi-IN so the
-      // engine still does the right thing if no explicit hi voice is installed.
-      const hindiVoice = availableVoices.find((v) => v.lang && v.lang.startsWith("hi"));
-      if (hindiVoice) utter.voice = hindiVoice;
-      utter.lang = "hi-IN";
-    } else {
-      const chosenVoice = availableVoices.find((v) => v.name === voiceSelect.value);
-      if (chosenVoice) utter.voice = chosenVoice;
-    }
-    const finish = () => {
-      activeSphere().setState("idle");
-      if (onDone) onDone();
-    };
-    utter.onend = finish;
-    utter.onerror = finish;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utter);
+    return deva >= (text.match(/[A-Za-z]/g) || []).length;
   }
 
   function stripMarkdownForSpeech(text) {
     return text
-      .replace(/```[\s\S]*?```/g, " code block omitted ")
-      .replace(/!\[[^\]]*\]\([^)]+\)/g, " image omitted ")
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/`([^`]+)`/g, "$1")
       .replace(/\*\*([^*]+)\*\*/g, "$1")
       .replace(/\*([^*]+)\*/g, "$1")
       .replace(/^\s{0,3}#{1,6}\s+/gm, "")
-      .replace(/^\s{0,3}[*+-]\s+/gm, "");
+      .replace(/^\s{0,3}[*+-]\s+/gm, "")
+      .replace(/^\s*\|.*\|\s*$/gm, " ")
+      .replace(/https?:\/\/\S+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   }
 
-  // ---------- voice input (browser STT, or Sarvam server-side STT) ----------
-  // STT_PROVIDER (fetched below) decides which of the two implementations
-  // this section wires up. Both funnel into the exact same downstream call
-  // — sendMessage(transcript, true) — so everything past "we have a final
-  // transcript" (RAG routing, streaming, TTS, sphere states) is identical
-  // regardless of provider. See docs/Architecture.md's STT Provider section.
+  // Short first chunk so the voice starts quickly; the rest is fetched while
+  // the previous chunk plays.
+  function splitForSpeech(text) {
+    const sentences = text.match(/[^.!?।]+[.!?।]+["')\]]*\s*|[^.!?।]+$/g) || [text];
+    const chunks = [];
+    let current = "";
+    sentences.forEach((s) => {
+      const limit = chunks.length === 0 ? 140 : 320;
+      if (current && (current + s).length > limit) {
+        chunks.push(current.trim());
+        current = s;
+      } else {
+        current += s;
+      }
+    });
+    if (current.trim()) chunks.push(current.trim());
+    return chunks;
+  }
 
-  let sttProvider = "webspeech"; // overwritten once /api/config resolves; see below
-  // Resolves once /api/config has landed and a provider has been wired up.
-  // Every "start voice chat" gesture awaits this rather than firing at a no-op
-  // stub, so a click that races the fetch still does the right thing.
-  let voiceProviderReady = null;
-  // null until a provider decides; false means this browser can't do voice at
-  // all, and nothing may enter the active voice-chat UI state.
-  let voiceSupported = null;
-  // Safe no-op default in case anything reaches for this before a provider has
-  // initialized — overwritten by whichever real provider initializes below.
-  window.CindrixVoice = { startListening() {}, stopVoiceChat() { setVoiceChatUI(false); } };
+  async function fetchSpeech(text) {
+    const provider = voicePrefs.provider === "sarvam" ? "sarvam" : "piper";
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, provider === "sarvam" ? sarvamHeaders() : {}),
+      body: JSON.stringify({
+        text,
+        provider,
+        voiceEn: voicePrefs.piperEn,
+        voiceHi: voicePrefs.piperHi,
+        speaker: voicePrefs.sarvamSpeaker,
+      }),
+    });
+    if (!res.ok) {
+      let message = "Voice unavailable";
+      try { message = (await res.json()).error || message; } catch (err) { /* not JSON */ }
+      throw new Error(message);
+    }
+    return URL.createObjectURL(await res.blob());
+  }
 
+  function playClip(url) {
+    return new Promise((resolve, reject) => {
+      ttsAudio.onended = () => { URL.revokeObjectURL(url); resolve(); };
+      ttsAudio.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Couldn't play the audio")); };
+      ttsAudio.src = url;
+      ttsAudio.play().catch(reject);
+    });
+  }
+
+  function stopSpeaking() {
+    speakToken++;
+    try { ttsAudio.pause(); } catch (err) { /* ignore */ }
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  function speak(text, onDone) {
+    stopSpeaking();
+    const token = speakToken;
+    const clean = stripMarkdownForSpeech(text || "");
+    const finish = () => {
+      if (token !== speakToken) return;
+      activeSphere().setState("idle");
+      if (onDone) onDone();
+    };
+    if (!clean) return finish();
+    if (voicePrefs.provider === "browser") return speakBrowser(clean, token, finish);
+
+    const chunks = splitForSpeech(clean);
+    (async () => {
+      let i = 0;
+      let pending = fetchSpeech(chunks[0]);
+      try {
+        while (i < chunks.length) {
+          const url = await pending;
+          if (token !== speakToken) { URL.revokeObjectURL(url); return; }
+          i++;
+          pending = i < chunks.length ? fetchSpeech(chunks[i]) : null;
+          if (pending) pending.catch(() => {});
+          activeSphere().setState("speaking");
+          await playClip(url);
+          if (token !== speakToken) return;
+        }
+        finish();
+      } catch (err) {
+        if (token !== speakToken) return;
+        flashStateMessage(`${err.message || "Voice unavailable"} — using browser voice`, 3500);
+        speakBrowser(chunks.slice(i).join(" "), token, finish);
+      }
+    })();
+  }
+
+  function speakBrowser(text, token, finish) {
+    if (!("speechSynthesis" in window) || !text) return finish();
+    const utter = new SpeechSynthesisUtterance(text);
+    if (isPredominantlyDevanagari(text)) {
+      const hindiVoice = availableVoices.find((v) => v.lang && v.lang.startsWith("hi"));
+      if (hindiVoice) utter.voice = hindiVoice;
+      utter.lang = "hi-IN";
+    } else {
+      const chosen = availableVoices.find((v) => v.name === voiceSelect.value);
+      if (chosen) utter.voice = chosen;
+    }
+    utter.onstart = () => { if (token === speakToken) activeSphere().setState("speaking"); };
+    utter.onend = finish;
+    utter.onerror = finish;
+    window.speechSynthesis.speak(utter);
+  }
+
+  // ---------- voice input ----------
+  // Sarvam speech recognition when the user has saved their own key (or the
+  // server shares one); otherwise the browser's built-in recognition.
+
+  let serverSarvam = false;
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognizer = null;
-  let listening = false;
+  const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   let voiceChatActive = false;
+
+  function useSarvamStt() {
+    return canRecord && (!!getSarvamKey() || serverSarvam);
+  }
+  function voiceInputAvailable() {
+    return useSarvamStt() || !!SpeechRecognition;
+  }
+  function stt() {
+    return useSarvamStt() ? sarvamStt : webSpeechStt;
+  }
 
   function showMicError(message) {
     console.error("Cindrix mic error:", message);
-    micBtn.title = `Voice input error: ${message}`;
-    flashStateMessage(`Mic error: ${message}`);
+    flashStateMessage(`Mic: ${message}`, 3500);
   }
 
   function voiceNotSupportedMessage() {
     return window.CindrixI18n.t(
       "composer.voiceNotSupported",
-      "Voice input isn't supported in this browser — try Chrome or Edge"
+      "Voice input isn't supported in this browser. Add a Sarvam key in Settings, or use Chrome, Edge or Safari."
     );
-  }
-
-  function markVoiceUnsupported() {
-    voiceSupported = false;
-    micBtn.disabled = true;
-    micBtn.title = voiceNotSupportedMessage();
-    micBtn.setAttribute("data-i18n-title", "composer.voiceNotSupported");
-    micBtn.setAttribute("data-i18n-aria-label", "composer.voiceNotSupported");
-    micBtn.setAttribute("aria-label", voiceNotSupportedMessage());
   }
 
   function setVoiceChatUI(active) {
     voiceChatActive = active;
     micBtn.classList.toggle("voice-chat-active", active);
-    const key = active ? "composer.stopVoiceChat" : "composer.startVoiceChat";
-    const fallback = active ? "Stop voice chat" : "Start voice chat";
-    const label = window.CindrixI18n.t(key, fallback);
-    micBtn.title = label;
-    micBtn.setAttribute("aria-label", label);
-    // Keep the i18n data attributes pointed at the *current* state's key, so
-    // switching language mid-session (i18n.js's applyTranslations) doesn't
-    // relabel a running voice chat as "Start voice chat".
-    micBtn.setAttribute("data-i18n-title", key);
-    micBtn.setAttribute("data-i18n-aria-label", key);
   }
 
-  // Single entry point for every start/stop voice-chat gesture (the mic button
-  // and the sidebar's Explore > Voice item). Registered immediately, so an
-  // early click waits for /api/config instead of hitting the no-op stub, and
-  // never enters the active voice-chat UI state when voice can't start at all.
-  let voiceRequestPending = false;
-  async function requestVoiceChatToggle() {
-    if (voiceRequestPending) return;
-    voiceRequestPending = true;
-    try {
-      if (voiceProviderReady) await voiceProviderReady;
-      if (voiceChatActive) {
-        window.CindrixVoice.stopVoiceChat();
-        return;
-      }
-      if (!voiceSupported) {
-        flashStateMessage(voiceNotSupportedMessage(), 3500);
-        return;
-      }
-      setVoiceChatUI(true);
-      window.CindrixVoice.startListening();
-    } finally {
-      voiceRequestPending = false;
-    }
-  }
+  // Browser speech recognition
+  const webSpeechStt = (function () {
+    if (!SpeechRecognition) return { start() {}, stop() {}, finishNow() {} };
+    let recognizer = null;
+    let listening = false;
 
-  micBtn.addEventListener("click", requestVoiceChatToggle);
-
-  // ===== Provider A: Web Speech API (browser-native, dev/fallback) =====
-
-  function startListeningWebSpeech() {
-    if (!recognizer || listening) return;
-    try {
-      recognizer.start();
-    } catch (err) {
-      showMicError(err.message || "couldn't start microphone");
-      setVoiceChatUI(false);
-    }
-  }
-
-  function stopVoiceChatWebSpeech() {
-    setVoiceChatUI(false);
-    if (listening) recognizer.stop();
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    activeSphere().setState("idle");
-  }
-
-  function setupWebSpeechProvider() {
-    if (!SpeechRecognition) {
-      markVoiceUnsupported();
-      return;
-    }
-    recognizer = new SpeechRecognition();
-    recognizer.continuous = false;
-    recognizer.interimResults = false;
-    recognizer.lang = "en-US";
-
-    recognizer.onstart = () => {
-      listening = true;
-      micBtn.classList.add("listening");
-      activeSphere().setState("listening");
-    };
-
-    recognizer.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      composerInput.value = transcript;
-      sendMessage(transcript, true);
-    };
-
-    recognizer.onerror = (event) => {
-      listening = false;
-      micBtn.classList.remove("listening");
-      activeSphere().setState("idle");
-      showMicError(event.error || "unknown");
-      setVoiceChatUI(false);
-    };
-
-    recognizer.onend = () => {
-      listening = false;
-      micBtn.classList.remove("listening");
-      if (activeSphere().getState() === "listening") activeSphere().setState("idle");
-    };
-
-    // No mic-button listener here — requestVoiceChatToggle() above owns that
-    // gesture for both providers, so it works before this setup has run.
-    voiceSupported = true;
-    window.CindrixVoice = { startListening: startListeningWebSpeech, stopVoiceChat: stopVoiceChatWebSpeech };
-  }
-
-  // ===== Provider B: Sarvam (server-side, the real STT provider) =====
-  // No SpeechRecognition API involved at all — records raw audio via
-  // MediaRecorder, detects when the user has stopped talking with a small
-  // Web Audio volume analyser (WebSpeech gets this "for free" from the
-  // browser; recording raw audio doesn't, so it's built here), then POSTs
-  // the clip to /api/stt. SARVAM_API_KEY never touches the browser — only
-  // the backend (app/ai/stt.py) holds it.
-
-  function setupSarvamProvider() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-      markVoiceUnsupported();
-      return;
+    function build() {
+      recognizer = new SpeechRecognition();
+      recognizer.continuous = false;
+      recognizer.interimResults = true;
+      recognizer.onstart = () => {
+        listening = true;
+        activeSphere().setState("listening");
+      };
+      recognizer.onresult = (event) => {
+        let interim = "";
+        let final = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const r = event.results[i];
+          if (r.isFinal) final += r[0].transcript; else interim += r[0].transcript;
+        }
+        if (interim) vmShowInterim(interim);
+        if (final) {
+          vmShowInterim("");
+          sendMessage(final.trim(), true);
+        }
+      };
+      recognizer.onerror = (event) => {
+        listening = false;
+        if (event.error === "no-speech" || event.error === "aborted") {
+          activeSphere().setState("idle");
+          return;
+        }
+        activeSphere().setState("idle");
+        showMicError(event.error === "not-allowed" ? "microphone permission denied" : event.error || "unknown");
+      };
+      recognizer.onend = () => {
+        listening = false;
+        if (activeSphere().getState() === "listening") activeSphere().setState("idle");
+      };
     }
 
-    const SILENCE_RMS_THRESHOLD = 0.02; // 0-1 scale; below this counts as silence
-    const SILENCE_STOP_MS = 1200; // auto-stop this long after speech ends
-    const MAX_RECORDING_MS = 20000; // safety cap regardless of silence detection
-    const MAX_SILENT_ATTEMPTS = 3; // give up (instead of re-recording forever)
+    return {
+      start() {
+        if (listening) return;
+        if (!recognizer) build();
+        recognizer.lang = voicePrefs.listenLang;
+        try { recognizer.start(); } catch (err) { /* already started */ }
+      },
+      stop() {
+        if (recognizer && listening) recognizer.abort();
+        listening = false;
+      },
+      finishNow() {
+        if (recognizer && listening) recognizer.stop();
+      },
+    };
+  })();
+
+  // Sarvam speech recognition (records audio, detects end of speech, posts it)
+  const sarvamStt = (function () {
+    const SILENCE_RMS_THRESHOLD = 0.02;
+    const SILENCE_STOP_MS = 1100;
+    const MAX_RECORDING_MS = 20000;
+    const MAX_SILENT_ATTEMPTS = 3;
 
     let mediaStream = null;
     let mediaRecorder = null;
@@ -1102,57 +1321,56 @@
     let audioCtx = null;
     let analyser = null;
     let silenceTimer = null;
-    let maxDurationTimer = null;
-    let hasHeardSpeech = false;
-    let sarvamListening = false;
+    let maxTimer = null;
+    let heardSpeech = false;
+    let recording = false;
     let silentAttempts = 0;
+    let cancelled = false;
 
-    function teardownAudioGraph() {
-      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-      if (maxDurationTimer) { clearTimeout(maxDurationTimer); maxDurationTimer = null; }
+    function teardown() {
+      clearTimeout(silenceTimer); silenceTimer = null;
+      clearTimeout(maxTimer); maxTimer = null;
       if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
       analyser = null;
       if (mediaStream) { mediaStream.getTracks().forEach((t) => t.stop()); mediaStream = null; }
     }
 
-    function monitorSilence() {
+    function monitor() {
       if (!analyser) return;
       const data = new Uint8Array(analyser.fftSize);
       analyser.getByteTimeDomainData(data);
-      let sumSquares = 0;
+      let sum = 0;
       for (let i = 0; i < data.length; i++) {
-        const norm = (data[i] - 128) / 128;
-        sumSquares += norm * norm;
+        const n = (data[i] - 128) / 128;
+        sum += n * n;
       }
-      const rms = Math.sqrt(sumSquares / data.length);
-
+      const rms = Math.sqrt(sum / data.length);
       if (rms > SILENCE_RMS_THRESHOLD) {
-        hasHeardSpeech = true;
-        if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-      } else if (hasHeardSpeech && !silenceTimer) {
-        silenceTimer = setTimeout(() => stopSarvamRecording(), SILENCE_STOP_MS);
+        heardSpeech = true;
+        clearTimeout(silenceTimer); silenceTimer = null;
+      } else if (heardSpeech && !silenceTimer) {
+        silenceTimer = setTimeout(finishNow, SILENCE_STOP_MS);
       }
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        requestAnimationFrame(monitorSilence);
-      }
+      if (mediaRecorder && mediaRecorder.state === "recording") requestAnimationFrame(monitor);
     }
 
-    async function startSarvamRecording() {
-      if (sarvamListening) return;
+    async function start() {
+      if (recording) return;
+      cancelled = false;
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       } catch (err) {
-        showMicError(err.message || "microphone permission denied");
-        setVoiceChatUI(false);
+        showMicError("microphone permission denied");
+        activeSphere().setState("idle");
         return;
       }
-
+      if (cancelled || !voiceChatActive) { teardown(); return; }
       audioChunks = [];
-      hasHeardSpeech = false;
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      heardSpeech = false;
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
       mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
       mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
-      mediaRecorder.onstop = handleSarvamRecordingStopped;
+      mediaRecorder.onstop = onStopped;
 
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const source = audioCtx.createMediaStreamSource(mediaStream);
@@ -1160,103 +1378,216 @@
       analyser.fftSize = 2048;
       source.connect(analyser);
 
-      sarvamListening = true;
-      micBtn.classList.add("listening");
+      recording = true;
       activeSphere().setState("listening");
       mediaRecorder.start();
-      requestAnimationFrame(monitorSilence);
-      maxDurationTimer = setTimeout(() => stopSarvamRecording(), MAX_RECORDING_MS);
+      requestAnimationFrame(monitor);
+      maxTimer = setTimeout(finishNow, MAX_RECORDING_MS);
     }
 
-    function stopSarvamRecording() {
-      if (!sarvamListening || !mediaRecorder) return;
-      sarvamListening = false;
-      micBtn.classList.remove("listening");
+    function finishNow() {
+      if (!recording || !mediaRecorder) return;
+      recording = false;
       if (mediaRecorder.state === "recording") mediaRecorder.stop();
     }
 
-    // Nothing usable came back from a recording — retry, but only so many
-    // times in a row, otherwise a muted/too-quiet mic re-records forever with
-    // no message and no way for the user to notice.
-    function handleEmptyCapture() {
+    function stop() {
+      cancelled = true;
+      silentAttempts = 0;
+      if (recording) finishNow(); else teardown();
+    }
+
+    function emptyCapture() {
       activeSphere().setState("idle");
       silentAttempts++;
       if (silentAttempts >= MAX_SILENT_ATTEMPTS) {
         silentAttempts = 0;
-        setVoiceChatUI(false);
-        flashStateMessage("Didn't hear anything — voice chat stopped", 3500);
+        flashStateMessage("Didn't hear anything. Tap the orb to try again.", 3500);
         return;
       }
-      if (voiceChatActive) startSarvamRecording();
+      if (voiceChatActive) start();
     }
 
-    async function handleSarvamRecordingStopped() {
-      teardownAudioGraph();
-      if (!voiceChatActive) return; // user cancelled via stopVoiceChatSarvam
-      if (!hasHeardSpeech || !audioChunks.length) {
-        // Nothing usable was recorded — go back to idle rather than
-        // sending an empty/near-silent clip to the STT API.
-        handleEmptyCapture();
-        return;
-      }
+    async function onStopped() {
+      teardown();
+      if (cancelled || !voiceChatActive) return;
+      if (!heardSpeech || !audioChunks.length) return emptyCapture();
       silentAttempts = 0;
-
-      activeSphere().setState("thinking"); // transcribing, not generating yet
-      const blob = new Blob(audioChunks, { type: audioChunks[0].type || "audio/webm" });
-      const formData = new FormData();
-      formData.append("audio", blob, "voice-input.webm");
-
+      activeSphere().setState("thinking");
+      const type = audioChunks[0].type || "audio/webm";
+      const blob = new Blob(audioChunks, { type });
+      const form = new FormData();
+      form.append("audio", blob, type.includes("mp4") ? "voice-input.mp4" : "voice-input.webm");
       try {
-        const res = await fetch("/api/stt", { method: "POST", body: formData });
+        const res = await fetch("/api/stt", { method: "POST", body: form, headers: sarvamHeaders() });
         const data = await res.json();
         if (!res.ok || !data.ok) {
           showMicError(data.error || `transcription failed (${res.status})`);
           activeSphere().setState("idle");
-          setVoiceChatUI(false);
           return;
         }
-        if (!data.transcript) {
-          // Transcribed successfully but got nothing (e.g. silence Sarvam
-          // itself couldn't parse) — same graceful non-dead-end handling
-          // as WebSpeech's "no-speech" error, not a hard failure.
-          handleEmptyCapture();
-          return;
-        }
-        composerInput.value = data.transcript;
+        if (!data.transcript) return emptyCapture();
         sendMessage(data.transcript, true);
       } catch (err) {
         showMicError("couldn't reach the transcription service");
         activeSphere().setState("idle");
-        setVoiceChatUI(false);
       }
     }
 
-    function stopVoiceChatSarvam() {
-      setVoiceChatUI(false);
-      silentAttempts = 0;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      if (sarvamListening) stopSarvamRecording();
-      else teardownAudioGraph();
-      activeSphere().setState("idle");
-    }
+    return { start, stop, finishNow, isRecording: () => recording };
+  })();
 
-    // No mic-button listener here — requestVoiceChatToggle() owns that gesture
-    // for both providers, so it works before this setup has run.
-    voiceSupported = true;
-    window.CindrixVoice = { startListening: startSarvamRecording, stopVoiceChat: stopVoiceChatSarvam };
+  window.CindrixVoice = {
+    startListening() { if (voiceChatActive) stt().start(); },
+    stopVoiceChat() { closeVoiceMode(); },
+  };
+
+  fetch("/api/config")
+    .then((res) => res.json())
+    .then((data) => { serverSarvam = !!data.sarvamServerKey || data.sttProvider === "sarvam"; })
+    .catch(() => {});
+
+  // ---------- voice mode ----------
+
+  const voiceModeEl = document.getElementById("voiceMode");
+  const vmTranscript = document.getElementById("vmTranscript");
+  const vmStage = document.getElementById("vmStage");
+  const vmStateEl = document.getElementById("vmState");
+  const vmHint = document.getElementById("vmHint");
+  const vmEngine = document.getElementById("vmEngine");
+  const vmClose = document.getElementById("vmClose");
+  const voiceModeBtn = document.getElementById("voiceModeBtn");
+  vmHint.dataset.default = vmHint.textContent;
+
+  const voiceSphere = window.createCindrixSphere("sphereVoice", null);
+  voiceSphere.setPaused(true);
+  let lastFocusBeforeVoice = null;
+
+  const VM_STATE_TEXT = {
+    idle: "Tap the orb to talk",
+    listening: "Listening",
+    thinking: "Thinking",
+    speaking: "Speaking",
+  };
+
+  const voiceOrb = {
+    setState(state) {
+      voiceSphere.setState(state);
+      voiceModeEl.dataset.state = state;
+      vmStateEl.textContent = VM_STATE_TEXT[state] || "";
+    },
+    getState() { return voiceSphere.getState(); },
+    setPaused(p) { voiceSphere.setPaused(p); },
+  };
+
+  function engineLabel() {
+    const tts = voicePrefs.provider === "sarvam" && getSarvamKey() ? "SARVAM" : voicePrefs.provider === "browser" ? "BROWSER" : "PIPER";
+    const lang = voicePrefs.listenLang === "hi-IN" ? "HI" : "EN";
+    return `${tts} · ${lang}`;
   }
 
-  // Resolve which provider to wire up. Falls back to Web Speech if
-  // /api/config can't be reached at all, e.g. backend not running yet during
-  // frontend-only dev.
-  voiceProviderReady = fetch("/api/config")
-    .then((res) => res.json())
-    .then((data) => { sttProvider = data.sttProvider || "webspeech"; })
-    .catch(() => { sttProvider = "webspeech"; })
-    .finally(() => {
-      if (sttProvider === "sarvam") setupSarvamProvider();
-      else setupWebSpeechProvider();
-    });
+  let vmInterimEl = null;
+  let vmAssistantEl = null;
+
+  function vmAddLine(role, text) {
+    const p = document.createElement("p");
+    p.className = `vm-line ${role === "user" ? "you" : ""}`;
+    p.textContent = text;
+    vmTranscript.appendChild(p);
+    while (vmTranscript.children.length > 14) vmTranscript.firstElementChild.remove();
+    return p;
+  }
+  function vmShowInterim(text) {
+    if (!voiceModeOpen) return;
+    if (!text) { if (vmInterimEl) { vmInterimEl.remove(); vmInterimEl = null; } return; }
+    if (!vmInterimEl) vmInterimEl = vmAddLine("user", "");
+    vmInterimEl.textContent = text;
+  }
+  function vmOnUser(text) {
+    if (!voiceModeOpen) return;
+    if (vmInterimEl) { vmInterimEl.textContent = text; vmInterimEl = null; }
+    else vmAddLine("user", text);
+  }
+  function vmOnAssistantStart() {
+    if (!voiceModeOpen) return;
+    vmAssistantEl = vmAddLine("assistant", "");
+  }
+  function vmOnAssistantUpdate(text) {
+    if (!voiceModeOpen || !vmAssistantEl) return;
+    vmAssistantEl.textContent = stripMarkdownForSpeech(text);
+  }
+
+  function openVoiceMode(originEl) {
+    if (voiceModeOpen) return;
+    if (!voiceInputAvailable()) {
+      flashStateMessage(voiceNotSupportedMessage(), 4000);
+      return;
+    }
+    unlockAudio();
+    lastFocusBeforeVoice = document.activeElement;
+    voiceModeOpen = true;
+    vmEngine.textContent = engineLabel();
+    vmTranscript.innerHTML = "";
+    voiceModeEl.hidden = false;
+    voiceModeEl.classList.remove("closing");
+    document.body.style.overflow = "hidden";
+    voiceSphere.setPaused(false);
+    voiceSphere.resize && voiceSphere.resize();
+    voiceOrb.setState("idle");
+    splashReveal(voiceModeEl, originEl, 650);
+    setVoiceChatUI(true);
+    vmClose.focus({ preventScroll: true });
+    stt().start();
+  }
+
+  function closeVoiceMode() {
+    if (!voiceModeOpen) return;
+    setVoiceChatUI(false);
+    webSpeechStt.stop();
+    sarvamStt.stop();
+    stopSpeaking();
+    voiceModeOpen = false;
+    vmInterimEl = null;
+    vmAssistantEl = null;
+    voiceModeEl.classList.add("closing");
+    setTimeout(() => {
+      if (voiceModeOpen) return;
+      voiceModeEl.hidden = true;
+      voiceModeEl.classList.remove("closing");
+      voiceSphere.setPaused(true);
+    }, 260);
+    document.body.style.overflow = "";
+    activeSphere().setState("idle");
+    if (lastFocusBeforeVoice && lastFocusBeforeVoice.focus) lastFocusBeforeVoice.focus({ preventScroll: true });
+  }
+
+  vmClose.addEventListener("click", closeVoiceMode);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && voiceModeOpen) closeVoiceMode();
+  });
+
+  // Tap the orb: interrupt while speaking, send now while listening, or start listening.
+  vmStage.addEventListener("click", () => {
+    const state = voiceOrb.getState();
+    if (state === "speaking") {
+      stopSpeaking();
+      voiceOrb.setState("idle");
+      stt().start();
+    } else if (state === "listening") {
+      stt().finishNow();
+    } else if (state === "idle" && !generationInFlight) {
+      stt().start();
+    }
+  });
+
+  function requestVoiceChatToggle(e) {
+    if (voiceModeOpen) closeVoiceMode();
+    else openVoiceMode(e && e.currentTarget ? e.currentTarget : micBtn);
+  }
+  micBtn.addEventListener("click", requestVoiceChatToggle);
+  voiceModeBtn.addEventListener("click", requestVoiceChatToggle);
+
+  loadVoiceCatalog();
 
   // ---------- export ----------
 
@@ -1271,7 +1602,7 @@
     exportMenu.hidden = !exportMenu.hidden;
   });
 
-  exportMenu.querySelectorAll(".attach-menu-item[data-format]").forEach((item) => {
+  exportMenu.querySelectorAll(".menu-item[data-format]").forEach((item) => {
     item.addEventListener("click", () => {
       if (!currentConversationId) return;
       const a = document.createElement("a");
@@ -1499,10 +1830,6 @@
       currentUser = null;
     }
     document.getElementById("adminBtn").hidden = !(currentUser && currentUser.is_admin);
-    // The profile may carry a saved default voice. Voices often finish loading
-    // before auth resolves, so re-apply the selection now that currentUser is
-    // known — loadVoices() gives the saved default precedence when present.
-    if ("speechSynthesis" in window) loadVoices();
   }
 
   // ---------- profile modal ----------
@@ -1574,8 +1901,8 @@
   function renderSettings() {
     if (!currentUser) {
       settingsBody.innerHTML = `
-        <p class="ts-muted">Settings are tied to an account — sign in first.</p>
-        <button type="button" class="form-submit" id="settingsSignInBtn">Sign in / Create account</button>
+        <p class="ts-muted">Sign in to change your display name and password.</p>
+        <button type="button" class="form-submit secondary" id="settingsSignInBtn">Sign in or create account</button>
       `;
       document.getElementById("settingsSignInBtn").addEventListener("click", () => {
         settingsOverlay.hidden = true;
@@ -1600,13 +1927,13 @@
         <label class="form-label">Current password
           <div class="password-field">
             <input type="password" id="currentPasswordInput" class="form-input" autocomplete="current-password" required />
-            <button type="button" class="password-toggle" data-target="currentPasswordInput" aria-label="Show password">👁</button>
+            <button type="button" class="password-toggle" data-target="currentPasswordInput" aria-label="Show password">${icon("eye")}</button>
           </div>
         </label>
         <label class="form-label">New password
           <div class="password-field">
             <input type="password" id="newPasswordInput" class="form-input" autocomplete="new-password" required minlength="8" />
-            <button type="button" class="password-toggle" data-target="newPasswordInput" aria-label="Show password">👁</button>
+            <button type="button" class="password-toggle" data-target="newPasswordInput" aria-label="Show password">${icon("eye")}</button>
           </div>
         </label>
         <ul class="password-requirements" id="newPasswordReqs">
@@ -1734,7 +2061,7 @@
     if (!input) return;
     const showing = input.type === "text";
     input.type = showing ? "password" : "text";
-    btn.textContent = showing ? "👁" : "🙈";
+    btn.innerHTML = icon(showing ? "eye" : "eye-off");
     btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
   });
 
@@ -1763,23 +2090,78 @@
     }
   });
 
-  // ---------- sidebar Explore shortcuts ----------
-  // These used to be static leftover items from the original landing-page
-  // mockup with no behavior behind them. Wired to the real feature each one
-  // names, now that those features exist.
+  // ---------- headline letters follow the cursor ----------
 
-  document.querySelectorAll(".explore-list li[data-action]").forEach((item) => {
-    item.addEventListener("click", () => {
-      const action = item.dataset.action;
-      if (action === "upload") {
-        fileInput.click();
-      } else if (action === "voice") {
-        if (!voiceChatActive) requestVoiceChatToggle();
-      } else if (action === "coding") {
-        fillComposer("Write code for");
-      }
+  (function followText() {
+    const title = document.getElementById("landingTitle");
+    if (!title || reduceMotion || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let chars = [];
+    let splitting = false;
+
+    function split() {
+      splitting = true;
+      const text = title.textContent.trim();
+      title.setAttribute("aria-label", text);
+      title.textContent = "";
+      text.split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { title.appendChild(document.createTextNode(" ")); return; }
+        const word = document.createElement("span");
+        word.className = "ft-word";
+        word.setAttribute("aria-hidden", "true");
+        for (const ch of part) {
+          const span = document.createElement("span");
+          span.className = "ft-ch";
+          span.textContent = ch;
+          word.appendChild(span);
+        }
+        title.appendChild(word);
+      });
+      chars = Array.from(title.querySelectorAll(".ft-ch"));
+      splitting = false;
+    }
+
+    new MutationObserver(() => {
+      if (!splitting && !title.querySelector(".ft-ch")) split();
+    }).observe(title, { childList: true });
+    split();
+
+    let mx = 0, my = 0, frame = 0;
+    function update() {
+      frame = 0;
+      if (landing.hidden || conversationStarted) return;
+      const centers = chars.map((c) => {
+        const r = c.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      });
+      chars.forEach((c, i) => {
+        const dx = mx - centers[i][0];
+        const dy = my - centers[i][1];
+        const near = Math.max(0, 1 - Math.hypot(dx, dy) / 520);
+        const ry = Math.max(-38, Math.min(38, dx * 0.12)) * near;
+        const rx = Math.max(-30, Math.min(30, -dy * 0.12)) * near;
+        c.style.transform = `perspective(400px) rotateY(${ry.toFixed(1)}deg) rotateX(${rx.toFixed(1)}deg)`;
+        c.style.color = near > 0.82 ? "var(--accent-text)" : "";
+      });
+    }
+    window.addEventListener("mousemove", (e) => {
+      mx = e.clientX;
+      my = e.clientY;
+      if (!frame) frame = requestAnimationFrame(update);
+    }, { passive: true });
+    document.addEventListener("mouseleave", () => {
+      chars.forEach((c) => { c.style.transform = ""; c.style.color = ""; });
     });
-  });
+  })();
+
+  // ---------- liquid glass refraction (Chromium desktop only) ----------
+
+  (function liquidGlass() {
+    const brands = (navigator.userAgentData && navigator.userAgentData.brands) || [];
+    const chromium = brands.some((b) => /Chromium/.test(b.brand));
+    if (!chromium || reduceMotion || !matchMedia("(pointer: fine)").matches) return;
+    document.querySelectorAll(".glass").forEach((el) => el.classList.add("lg-refract"));
+  })();
 
   loadCurrentUser();
 })();

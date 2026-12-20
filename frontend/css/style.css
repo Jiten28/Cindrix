@@ -318,7 +318,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .sphere-stage-landing { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
 #sphere { width: 200px; height: 200px; position: relative; z-index: 1; }
 .hud-ring {
-  position: absolute; inset: -6px; border-radius: 50%;
+  position: absolute; inset: 22px; border-radius: 50%;
   border: 1px dashed rgba(var(--accent-rgb), .22);
   animation: spin 60s linear infinite;
 }
@@ -381,12 +381,11 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .chat { position: relative; z-index: 2; flex: 1; }
 .messages {
-  max-width: 760px;
+  max-width: 740px;
   margin: 0 auto;
   padding: 24px 20px 32px;
   display: flex; flex-direction: column; gap: 22px;
 }
-.app.chat-active .messages { padding-right: max(20px, calc(50% - 380px)); }
 
 .msg-group { display: flex; flex-direction: column; gap: 6px; animation: msg-in .3s var(--ease); }
 .msg-group.user { align-items: flex-end; }
@@ -452,8 +451,8 @@ html[data-theme="light"] .msg pre { background: #F7F5F1; }
 /* ---------- docked orb ---------- */
 
 .orb-dock {
-  position: fixed; top: 50%; right: 32px; z-index: 4;
-  width: 220px; height: 220px;
+  position: fixed; top: 50%; right: 24px; z-index: 4;
+  width: 190px; height: 190px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   opacity: 0; pointer-events: none;
   transform: translate(30px, -50%) scale(.85);
@@ -473,8 +472,7 @@ html[data-theme="light"] .msg pre { background: #F7F5F1; }
   padding: 18px 20px calc(16px + var(--safe-b));
   background: linear-gradient(to top, var(--bg) 55%, rgba(var(--bg-rgb), 0));
 }
-.composer-dock > * { max-width: 760px; margin-left: auto; margin-right: auto; }
-.app.chat-active .composer-dock > * { transform: translateX(min(0px, calc(380px - 50vw + var(--sidebar-w) / 2 + 150px))); }
+.composer-dock > * { max-width: 700px; margin-left: auto; margin-right: auto; }
 
 .attachment-chip {
   display: flex; align-items: center; gap: 8px;
@@ -545,11 +543,12 @@ html[data-theme="light"] .msg pre { background: #F7F5F1; }
   -webkit-mask-image: linear-gradient(to bottom, transparent 4%, #000 40%, #000 62%, transparent 92%);
   mask-image: linear-gradient(to bottom, transparent 4%, #000 40%, #000 62%, transparent 92%);
 }
-.vm-line { margin: 0; color: var(--text); opacity: .1; transition: opacity .6s var(--ease); }
+.vm-line { margin: 0; color: var(--text); opacity: .08; transition: opacity .6s var(--ease); }
 .vm-line.you { color: var(--accent-text); text-align: right; }
-.vm-line:nth-last-child(2) { opacity: .16; }
-.vm-line:last-child { opacity: .3; }
+.vm-line:nth-last-child(2) { opacity: .14; }
+.vm-line:last-child { opacity: .24; }
 
+.vm-frame { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .vm-frame i { position: absolute; width: 26px; height: 26px; border-color: rgba(var(--accent-rgb), .45); border-style: solid; border-width: 0; z-index: 1; }
 .vm-frame i:nth-child(1) { top: calc(12px + var(--safe-t)); left: 12px; border-top-width: 1.5px; border-left-width: 1.5px; }
 .vm-frame i:nth-child(2) { top: calc(12px + var(--safe-t)); right: 12px; border-top-width: 1.5px; border-right-width: 1.5px; }
@@ -572,7 +571,8 @@ html[data-theme="light"] .msg pre { background: #F7F5F1; }
   cursor: pointer;
 }
 .vm-stage:focus-visible { outline-offset: 8px; border-radius: 50%; }
-#sphereVoice { width: 82%; height: 82%; position: relative; z-index: 1; }
+#sphereVoice { width: 100%; height: 100%; position: relative; z-index: 1; }
+.vm-stage::before { content: ""; position: absolute; inset: -12%; border-radius: 50%; background: radial-gradient(circle, var(--bg) 38%, rgba(var(--bg-rgb), 0) 70%); }
 .vm-hud { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .vm-hud circle { fill: none; transform-origin: 200px 200px; }
 .hud-ticks { stroke: rgba(var(--accent-rgb), .28); stroke-width: 6; stroke-dasharray: 1 9.05; }
@@ -722,14 +722,30 @@ select.form-input {
 .password-requirements li.met { color: var(--success); }
 .password-requirements li.met::before { background: var(--success); }
 
+/* ---------- motion helpers ---------- */
+
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+.theme-splash { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); z-index: 40;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: var(--r-full);
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-3);
+  font-size: 13.5px; color: var(--text);
+  opacity: 0; transform: translate(-50%, 8px); pointer-events: none;
+  transition: opacity .2s var(--ease), transform .2s var(--ease);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
 /* ---------- responsive ---------- */
 
-@media (max-width: 1180px) {
-  .orb-dock { width: 120px; height: 120px; right: 14px; top: auto; bottom: calc(110px + var(--safe-b)); transform: translateY(20px) scale(.85); }
-  .app.chat-active .orb-dock { transform: none; }
-  .orb-dock .sphere-state { display: none; }
-  .app.chat-active .messages { padding-right: 20px; }
-  .app.chat-active .composer-dock > * { transform: none; }
+@media (max-width: 1279px) {
+  .orb-dock { display: none; }
 }
 
 @media (max-width: 860px) {

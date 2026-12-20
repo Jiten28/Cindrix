@@ -17,10 +17,16 @@ Web Speech API.
 
 ## How it works
 
-- **Speech-to-text:** Sarvam (`saaras:v3`), selected automatically whenever
-  `SARVAM_API_KEY` is set and swappable via `STT_PROVIDER`. The browser's
-  native Web Speech API is the keyless fallback so a fresh clone has working
-  voice input with no account.
+- **Voice output:** [Piper](https://github.com/OHF-Voice/piper1-gpl) runs on the
+  server for free, natural English and Hindi voices (`app/ai/tts.py`). The default
+  voices are baked into the Docker image; others download on first use.
+- **Bring your own Sarvam key:** users can paste their own Sarvam API key in
+  Settings to unlock Sarvam voices (`bulbul:v3`) and Sarvam speech-to-text
+  (`saaras:v3`). The key stays in their browser and is sent only with their own
+  voice requests. Without a key, voice input uses the browser's built-in speech
+  recognition. Set `SARVAM_USE_SERVER_KEY=true` to share the server's key instead.
+- **Voice mode:** a full-screen view with the particle orb in the centre and the
+  live transcript fading in the background. Tap the orb to interrupt.
 - **Chunking:** four strategies rather than a single naive split —
   fixed-size with overlap, semantic sentence-packing, metadata-aware passage
   units, and a hybrid router that indexes short passages whole and sub-splits
@@ -75,7 +81,7 @@ Full spec in [`docs/Design.md`](docs/Design.md).
 
 ## Tech stack
 
-**Backend:** Python, Flask, Gemini API, Groq API, Sarvam API, FAISS
+**Backend:** Python, Flask, Gemini API, Groq API, Piper TTS, Sarvam API (optional), FAISS
 **Frontend:** HTML5, CSS3, vanilla JS — particle-sphere and starfield
 canvas rendering
 **Storage:** JSON-file-based (conversations, users, analytics)
