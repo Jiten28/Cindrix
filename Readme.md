@@ -1,134 +1,177 @@
 # Cindrix
 
-A voice-enabled RAG assistant with a particle-sphere visual identity.
+**A voice assistant that answers from real sources, in English and Hindi.**
+Talk or type. Cindrix checks live weather, prices and the web when a question needs it, answers from its own knowledge base and your documents, and speaks back with a natural voice.
 
-**Repo:** https://github.com/Jiten28/Cindrix
+**Live demo:** https://cindrix-ai.onrender.com/ · **Repo:** https://github.com/Jiten28/Cindrix
 
-**Live demo:** https://cindrix-ai.onrender.com/
+![Cindrix home screen](docs/screenshots/landing-dark.png)
 
 ---
 
-## Pipeline
+## Highlights
 
-Voice input → Sarvam speech-to-text → chunking + FAISS vector retrieval
-over the ai4bharat/MSMARCO-XI dataset → Groq-primary / Gemini-fallback
-generation → guardrailed, grounded answer → spoken back via the browser's
-Web Speech API.
+- **Voice mode** — a full-screen conversation with a particle orb that listens, thinks and pulses with the voice as it speaks. Captions underneath, hands-free mode, tap the orb to interrupt.
+- **Dictation** — the mic button in the message box turns speech into text, ready to edit before sending.
+- **Smart tools** — a small planner model decides when a message needs live weather, crypto prices or a web search. No fixed keywords: it understands English, Hindi and Hinglish, and follow-ups like "and tomorrow?".
+- **Grounded answers** — retrieval over an indexed knowledge base (FAISS), uploaded PDFs, Word files and images, with guardrails that decline instead of guessing.
+- **Natural voices for free** — the device's own voice or Piper (English and Hindi) on the server. Users can add their own Sarvam API key for Sarvam voices and speech recognition.
+- **Works everywhere** — desktop, Mac, Windows, iPhone and Android, in light and dark themes, in English, Hindi, Spanish and French.
+- **Resilient** — three AI providers (Groq → Mistral → Gemini) with retries, and every voice falls back to the device voice so replies are never silent.
+
+## Screenshots
+
+| Chat with live data | Voice mode |
+|---|---|
+| ![Weather answer in the chat](docs/screenshots/chat-light.png) | ![Voice mode with captions](docs/screenshots/voice-mode.png) |
+
+| Light theme | Settings |
+|---|---|
+| ![Home screen in light theme](docs/screenshots/landing-light.png) | ![Voice, location and account settings](docs/screenshots/settings.png) |
+
+| + menu | Model picker |
+|---|---|
+| ![Attach, voice and quick-ask menu](docs/screenshots/plus-menu.png) | ![Model picker](docs/screenshots/model-picker.png) |
+
+**On a phone**
+
+![Home, voice mode and chat on a phone](docs/screenshots/mobile.png)
 
 ## How it works
 
-- **Voice output:** "Automatic" uses the device's own voice (PC, iPhone, Android)
-  when it sounds natural, and [Piper](https://github.com/OHF-Voice/piper1-gpl) on
-  the server otherwise — free English and Hindi voices (`app/ai/tts.py`). Any voice
-  that fails or is too slow falls back to the device voice, so replies are never silent.
-- **Bring your own Sarvam key:** users can paste their own Sarvam API key in
-  Settings to unlock Sarvam voices (`bulbul:v3`) and Sarvam speech-to-text
-  (`saaras:v3`). The key stays in their browser and is sent only with their own
-  voice requests. Without a key, voice input uses the browser's built-in speech
-  recognition. Set `SARVAM_USE_SERVER_KEY=true` to share the server's key instead.
-- **Voice mode:** a full-screen view with the particle orb in the centre, pulsing
-  with the loudness of the voice, and captions underneath (on by default, can be
-  turned off). Tap the orb to interrupt.
-- **Chunking:** four strategies rather than a single naive split —
-  fixed-size with overlap, semantic sentence-packing, metadata-aware passage
-  units, and a hybrid router that indexes short passages whole and sub-splits
-  only long ones (`app/rag/chunking.py`).
-- **Retrieval:** FAISS-backed vector store (`IndexFlatIP` over L2-normalized
-  vectors, so inner product is cosine), with a numpy exact-search fallback.
-  Embeddings are Gemini `gemini-embedding-001` (3072-dim), asymmetric between
-  document and query.
-- **Generation:** Groq (`openai/gpt-oss-120b`, primary) with automatic
-  fallback to Mistral (free plan) and then Gemini if Groq's retry budget is exhausted, and a clean
-  user-facing error if both fail (`app/ai/retry.py`).
-- **Guardrails:** unsafe-input blocking, off-topic screening, and a
-  calibrated three-band grounding decision — the system answers strictly from
-  retrieved context, declines when the corpus is related but no match is
-  confident, or falls through to a conversational answer when the corpus
-  simply isn't about the question. It declines rather than guess.
-- **Latency:** `python -m app.rag.benchmark` reports real P50/P70/P100
-  timings per pipeline stage. The vector search itself is ~1 ms
-  (P70 ~1.1 ms) — more than two orders of magnitude under the 200 ms
-  retrieval target. The measurable cost is the query-embedding network call
-  (~0.47 s P70) and answer generation (~1.5 s P70), so end-to-end latency is
-  generation-bound, not retrieval-bound. Full per-stage table in
-  [`docs/Testing.md`](docs/Testing.md).
-- **Harness:** per-provider retry with exponential backoff on transient
-  failures, provider fallback, retry-budget exhaustion handling, and graceful
-  mid-stream close around the generation path.
+```
+You (voice or text)
+   │
+   ├─ speech to text ──── browser recognition, or Sarvam with the user's own key
+   │
+   ├─ planner model ───── needs live data?  weather · crypto · web search
+   │
+   ├─ knowledge ───────── uploaded document · indexed knowledge base (FAISS)
+   │
+   ├─ answer ──────────── Groq → Mistral → Gemini, with guardrails
+   │
+   └─ voice ───────────── device voice · Piper · Sarvam, with captions
+```
 
-## Features
+### Tools
 
-- Conversational memory across a session
-- Smart tool use: a small planner model decides when a message needs live
-  weather, crypto prices or a web search — no fixed keywords, works in
-  English, Hindi and Hinglish, and handles follow-ups like "and tomorrow?"
-- Live weather with a forecast (Open-Meteo, wttr.in as backup — both keyless);
-  uses the home city or device location from Settings for "weather here"
-- Live crypto price lookup (CoinGecko)
-- Web and image search
-- Voice input and output, with regenerate and per-conversation history
-- User auth, per-user history, admin panel
-- Analytics dashboard (message counts, tool usage, average latency)
+| Tool | Source | Notes |
+|---|---|---|
+| Weather | Open-Meteo, with wttr.in as backup | Current conditions plus today, tomorrow or the week. Uses the home city or device location from Settings for "weather here". Never guessed by a model. |
+| Crypto prices | CoinGecko | USD, INR, EUR, GBP |
+| Web search | Tavily | Answers end with source links |
+| Image search | Tavily | "image of …" |
 
-## Identity
+The planner (`app/agents/planner.py`) runs on a small, fast model (`openai/gpt-oss-20b` on Groq, or Mistral if Groq is down). If neither is reachable, simple keyword rules take over.
 
-Cindrix's visual presence is a sphere made of individual particles
-(220-point Fibonacci lattice) that changes shape and motion by state:
+### Knowledge base (RAG)
 
-| State     | Behavior                                                          |
-| --------- | ------------------------------------------------------------------ |
-| Idle      | Compressed sphere, gentle breathing pulse                         |
-| Listening | Particles wander outward and back individually                    |
-| Thinking  | Sphere rotates faster — the rotation itself reads as "processing" |
-| Speaking  | A ripple wave travels around the sphere in sync with audio        |
+- **Chunking:** four strategies — fixed-size with overlap, semantic sentence-packing, metadata-aware passage units, and a hybrid that indexes short passages whole and splits only long ones (`app/rag/chunking.py`).
+- **Retrieval:** FAISS `IndexFlatIP` over L2-normalised vectors (cosine similarity), with an exact numpy fallback. Embeddings: Gemini `gemini-embedding-001`.
+- **Dataset:** a bounded slice of `ai4bharat/MSMARCO-XI` (Hindi), about 868 chunks, shipped in `rag_index/`.
+- **Guardrails:** unsafe-input blocking and a three-band grounding decision — answer strictly from the excerpts, decline when the match is weak, or answer conversationally when the corpus isn't about the question.
+- **Latency:** vector search takes about 1 ms (P70 ~1.1 ms). End-to-end time is dominated by the embedding call (~0.47 s P70) and generation (~1.5 s P70). Full table in [`docs/Testing.md`](docs/Testing.md).
+
+### Voice
+
+| | Default | Options |
+|---|---|---|
+| Speech to text | Browser speech recognition (Chrome, Edge, Safari) | Sarvam `saaras:v3` with the user's own key — works in every browser |
+| Text to speech | **Automatic:** the device voice when it sounds natural, otherwise Piper | Device voice, Piper (Alan, Ryan, Cori, Lessac, Rohan, Pratham, Priyamvada), Sarvam `bulbul:v3` |
+
+Sarvam keys are stored only in the user's browser and sent only with their own voice requests. Piper voices download on first use; the two defaults are built into the Docker image.
+
+### The orb
+
+A 220-point Fibonacci-lattice particle sphere whose motion shows what Cindrix is doing:
+
+| State | Motion |
+|---|---|
+| Idle | Slow breathing pulse; gathers from scattered particles on page load |
+| Listening | Particles wander outward and back |
+| Thinking | Faster rotation |
+| Speaking | A ripple travels around the sphere, following the loudness of the voice |
 
 Full spec in [`docs/Design.md`](docs/Design.md).
 
 ## Tech stack
 
-**Backend:** Python, Flask, Gemini API, Groq API, Piper TTS, Sarvam API (optional), FAISS
-**Frontend:** HTML5, CSS3, vanilla JS — particle-sphere and starfield
-canvas rendering
-**Storage:** JSON-file-based (conversations, users, analytics)
+- **Backend:** Python, Flask, gunicorn
+- **AI:** Groq (`gpt-oss-120b`, `gpt-oss-20b`), Mistral (`mistral-small-latest`), Gemini (fallback, embeddings, image questions)
+- **Voice:** Piper TTS, Web Speech API, Sarvam (optional)
+- **Retrieval:** FAISS, numpy
+- **Frontend:** HTML, CSS and vanilla JavaScript — canvas particle sphere, no framework
+- **Storage:** JSON files (users, conversations, analytics)
+- **Deploy:** Docker on Render
 
-## Project docs
-
-- [`docs/PRD.md`](docs/PRD.md) — product goals and scope
-- [`docs/Architecture.md`](docs/Architecture.md) — tech stack, data flow, RAG pipeline design
-- [`docs/Rules.md`](docs/Rules.md) — coding boundaries and conventions
-- [`docs/Phases.md`](docs/Phases.md) — capability overview and delivery history
-- [`docs/Design.md`](docs/Design.md) — visual identity, colors, animation spec
-- [`docs/Memory.md`](docs/Memory.md) — technical decisions and project history
-- [`docs/Testing.md`](docs/Testing.md) — test coverage and verified latency numbers
-
-## Setup
+## Run it locally
 
 ```bash
 git clone https://github.com/Jiten28/Cindrix.git
 cd Cindrix
 pip install -r requirements.txt
-cp .env.example .env
-# then edit .env with your real keys — see .env.example for what each does
+cp .env.example .env      # add your keys (see below)
+python run.py             # http://127.0.0.1:5000
 ```
 
-Required keys: `GOOGLE_API_KEY` (Gemini), `GROQ_API_KEY`, `SARVAM_API_KEY`
-(free tier available for all three — see `.env.example` for signup notes).
+The knowledge-base index is already in `rag_index/`. To rebuild it: `python -m app.rag.ingest` (Gemini's free embedding quota allows the default 75-row ingest in one run).
 
-Ingest the knowledge base once before running the RAG path:
+Run the tests:
 
 ```bash
-python -m app.rag.ingest
+pytest tests/
 ```
 
-> **Free-tier note:** Gemini's free embedding tier is rate-limited
-> (~100 requests/min, ~1000/day), each text in a batch counting
-> individually. The default ingest (`RAG_INGEST_MAX_ROWS=75` → ~868 passage
-> chunks) fits within the daily cap in a single run. The run logs any chunks
-> it couldn't embed and saves an honest partial index rather than silently
-> dropping them.
+## Environment variables
 
-Run:
+All the services below have free plans.
 
-```bash
-python run.py
+| Key | Required | What it's for |
+|---|---|---|
+| `GROQ_API_KEY` | Yes | Main AI model and the tool planner — [console.groq.com](https://console.groq.com) |
+| `GOOGLE_API_KEY` | Yes | Embeddings for the knowledge base, image questions, last-resort fallback — [aistudio.google.com](https://aistudio.google.com) |
+| `FLASK_SECRET_KEY` | Yes (in production) | Signs login sessions. Any long random string. |
+| `MISTRAL_API_KEY` | Recommended | Free fallback when Groq hits its daily limit — [console.mistral.ai](https://console.mistral.ai), "Experiment" plan, no card |
+| `TAVILY_API_KEY` | Recommended | Web and image search — [tavily.com](https://tavily.com) |
+| `ADMIN_EMAILS` | Optional | Comma-separated emails that get the admin panel |
+| `SARVAM_API_KEY` | Optional | Only with `SARVAM_USE_SERVER_KEY=true`, to share one Sarvam key with all users. Otherwise users add their own in Settings. |
+| `GROQ_MODEL`, `MISTRAL_MODEL`, `PLANNER_MODEL` | Optional | Override the default models |
+| `RAG_*` | Optional | Knowledge-base settings; the defaults match the shipped index |
+
+## Deploy on Render
+
+1. Create a **Web Service** from this repo; Render detects the `Dockerfile`.
+2. Add the environment variables above.
+3. Deploy. The build checks that FAISS imports, the index loads and the default Piper voices download.
+
+**Free plan notes**
+
+- The service sleeps after 15 minutes without traffic and takes about a minute to wake up. A free uptime monitor that pings the site every 10 minutes keeps it awake.
+- Files written at runtime (accounts, chat history, uploads) are lost when the service restarts or redeploys. For permanent accounts, move storage to a hosted database or use a paid instance with a disk.
+- The free CPU is slow for Piper, so "Automatic" voice prefers the device voice.
+
+## Project structure
+
 ```
+app/
+  agents/      router.py (request flow), planner.py (tool choice)
+  ai/          groq, mistral, gemini clients · retry.py (fallback chain) · tts.py · stt.py
+  api/         chat, voice, upload, auth and admin routes
+  rag/         chunking, ingest, vector store, guardrails, benchmark
+  tools/       weather, crypto, search, documents
+  memory/      conversations and attachments
+frontend/      index.html · css/style.css · js/app.js · particle-sphere.js · i18n/
+rag_index/     prebuilt FAISS index
+docs/          PRD, architecture, design, testing, screenshots
+tests/         pytest suite
+```
+
+## Project docs
+
+- [`docs/PRD.md`](docs/PRD.md) — product goals and scope
+- [`docs/Architecture.md`](docs/Architecture.md) — data flow and RAG pipeline design
+- [`docs/Design.md`](docs/Design.md) — visual identity, colours, animation spec
+- [`docs/Testing.md`](docs/Testing.md) — test coverage and measured latency
+- [`docs/Rules.md`](docs/Rules.md) — coding conventions
+- [`docs/Phases.md`](docs/Phases.md) — delivery history
+- [`docs/Memory.md`](docs/Memory.md) — technical decisions

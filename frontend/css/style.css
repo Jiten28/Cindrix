@@ -864,6 +864,8 @@ select.form-input {
   .bar-row { grid-template-columns: 90px 1fr 34px; }
   .vm-hint { display: none; }
   .vm-pill span { display: none; }
+  .vm-brand > span:nth-child(2), .vm-sep { display: none; }
+  .vm-brand { white-space: nowrap; }
   .vm-pill { width: 46px; padding: 0; justify-content: center; }
   .vm-captions { min-height: 5.4em; margin-bottom: 8px; }
 }
